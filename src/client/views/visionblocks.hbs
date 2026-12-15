@@ -1,0 +1,159 @@
+<div id="vb-root" class="vb-root">
+	<section>
+		<header>Vision Blocks: Configure</header>
+		<div class="laff-section-copy">
+			<p>
+				A falling-block puzzle for red/green glasses vision therapy. The falling piece and the landed blocks use
+				different colours, so each eye only sees one of them. Pick colours that your lenses cancel out, check them on
+				the example board, then press Start.
+			</p>
+			<div class="vb-config">
+				<form id="vb-config-form" class="vb-config-form" autocomplete="off">
+					<fieldset>
+						<legend>Colours</legend>
+						<div class="vb-color-row">
+							<input type="color" name="colorA" id="vb-colorA" />
+							<label for="vb-colorA"><strong>Color A</strong>: falling piece</label>
+							<input type="text" class="vb-hex" data-hex-for="colorA" aria-label="Color A value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
+						</div>
+						<div class="vb-color-row">
+							<input type="color" name="colorB" id="vb-colorB" />
+							<label for="vb-colorB"><strong>Color B</strong>: landed blocks</label>
+							<input type="text" class="vb-hex" data-hex-for="colorB" aria-label="Color B value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
+						</div>
+						<div class="vb-color-row">
+							<input type="color" name="colorC" id="vb-colorC" />
+							<label for="vb-colorC"><strong>Color C</strong>: gridlines and text</label>
+							<input type="text" class="vb-hex" data-hex-for="colorC" aria-label="Color C value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
+						</div>
+						<div class="vb-color-row">
+							<input type="color" name="colorD" id="vb-colorD" />
+							<label for="vb-colorD"><strong>Color D</strong>: background</label>
+							<input type="text" class="vb-hex" data-hex-for="colorD" aria-label="Color D value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
+						</div>
+						<button type="button" id="vb-swap" class="laff-btn">Swap A and B (switch eyes)</button>
+						<label class="vb-check">
+							<input type="checkbox" name="nativePrimaries" />
+							<span>Use the screen's pure red and green</span>
+						</label>
+						<p id="vb-native-note" class="vb-field-note"></p>
+						<button type="button" id="vb-calibrate" class="vb-calibrate">Calibrate for my glasses</button>
+						<p class="vb-field-note">Can you still see a colour through the lens that should hide it? Calibrate tunes the colours to your glasses, one lens at a time.</p>
+					</fieldset>
+					<fieldset>
+						<legend>Board</legend>
+						<label class="vb-number-row">
+							<span>Square size (px)</span>
+							<input type="number" name="cellSize" min="6" max="100" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Columns (squares)</span>
+							<input type="number" name="columns" min="4" max="30" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Rows (squares)</span>
+							<input type="number" name="rows" min="6" max="40" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Gridline width (px)</span>
+							<input type="number" name="gridWidth" min="0" max="10" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Touch controls</span>
+							<select name="touchControls">
+								<option value="auto">Auto (phones and tablets)</option>
+								<option value="on">Always show</option>
+								<option value="off">Never show</option>
+							</select>
+						</label>
+					</fieldset>
+					<div class="vb-actions">
+						<button type="submit" class="vb-start">Start</button>
+						<button type="button" id="vb-reset" class="laff-btn">Reset to defaults</button>
+					</div>
+					<details class="vb-help">
+						<summary>Controls</summary>
+						<ul>
+							<li><strong>Move:</strong> A / D or Left / Right arrows</li>
+							<li><strong>Soft drop:</strong> S or Down arrow</li>
+							<li><strong>Rotate:</strong> W, Up arrow, X or E (clockwise); Q or Z (counter-clockwise)</li>
+							<li><strong>Hard drop:</strong> Shift or Enter</li>
+							<li><strong>Pause:</strong> Space (or P)</li>
+							<li><strong>Back to this screen:</strong> Escape</li>
+							<li><strong>Controller:</strong> D-pad or left stick to move and drop, D-pad up to hard drop, A/Y/RB rotate clockwise, B/X/LB rotate counter-clockwise, Start to pause, Back/Select to quit</li>
+						</ul>
+					</details>
+				</form>
+				<div class="vb-preview-column">
+					<div id="vb-preview" class="vb-preview">
+						<canvas id="vb-preview-canvas" aria-label="Example board using the chosen colours"></canvas>
+					</div>
+					<p id="vb-preview-note" class="vb-preview-note"></p>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<div id="vb-play" class="vb-play" tabindex="-1" hidden>
+		<div class="vb-hud">
+			<dl class="vb-stats">
+				<div><dt>Score</dt><dd id="vb-score">0</dd></div>
+				<div><dt>Lines</dt><dd id="vb-lines">0</dd></div>
+				<div><dt>Level</dt><dd id="vb-level">1</dd></div>
+				<div class="vb-next"><dt>Next</dt><dd><canvas id="vb-next"></canvas></dd></div>
+			</dl>
+			<div class="vb-hud-buttons">
+				<button type="button" id="vb-btn-pause">Pause</button>
+				<button type="button" id="vb-btn-restart">Restart</button>
+				<button type="button" id="vb-btn-menu">Configure</button>
+			</div>
+			<p class="vb-keys">Arrows/ASD move, W/Up rotate, Shift hard drop, Space pause, Esc configure</p>
+		</div>
+		<div id="vb-board-wrap" class="vb-board-wrap">
+			<canvas id="vb-board"></canvas>
+			<div id="vb-status" class="vb-status" hidden>
+				<p id="vb-status-text">Paused</p>
+				<button type="button" id="vb-status-btn">Resume</button>
+			</div>
+		</div>
+		<div id="vb-touch" class="vb-touch" hidden>
+			<div class="vb-touch-move">
+				<button type="button" data-action="hardDrop" class="vb-t-up" aria-label="Hard drop">&#x2913;</button>
+				<button type="button" data-action="left" class="vb-t-left" aria-label="Move left">&#x25C0;</button>
+				<button type="button" data-action="softDrop" class="vb-t-down" aria-label="Soft drop">&#x25BC;</button>
+				<button type="button" data-action="right" class="vb-t-right" aria-label="Move right">&#x25B6;</button>
+			</div>
+			<div class="vb-touch-rotate">
+				<button type="button" data-action="rotateCcw" aria-label="Rotate counter-clockwise">&#x27F2;</button>
+				<button type="button" data-action="rotateCw" class="vb-t-cw" aria-label="Rotate clockwise">&#x27F3;</button>
+			</div>
+		</div>
+	</div>
+
+	<div id="vb-cal" class="vb-play vb-cal" tabindex="-1" hidden>
+		<div id="vb-cal-stage" class="vb-cal-stage">
+			<canvas id="vb-cal-canvas"></canvas>
+		</div>
+		<div class="vb-cal-panel">
+			<p id="vb-cal-step" class="vb-cal-step"></p>
+			<ol id="vb-cal-instructions" class="vb-cal-instructions"></ol>
+			<label class="vb-slider">
+				<span id="vb-cal-bright-label">Brightness</span>
+				<input type="range" id="vb-cal-bright" min="0" max="255" step="1" />
+				<output id="vb-cal-bright-out"></output>
+			</label>
+			<label class="vb-slider">
+				<span id="vb-cal-bg-label">Background</span>
+				<input type="range" id="vb-cal-bg" min="0" max="160" step="1" />
+				<output id="vb-cal-bg-out"></output>
+			</label>
+			<div class="vb-cal-buttons">
+				<button type="button" id="vb-cal-back">Back</button>
+				<button type="button" id="vb-cal-next">Next</button>
+				<button type="button" id="vb-cal-cancel">Cancel</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script type="module" src="/dist/visionblocks.bundle.js"></script>
