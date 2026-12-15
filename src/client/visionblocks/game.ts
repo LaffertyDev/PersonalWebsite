@@ -27,6 +27,8 @@ export class Game {
 	public readonly columns: number;
 	public level = 1;
 	public lines = 0;
+	// Time spent actually playing: paused time and time after game over don't count.
+	public playedMs = 0;
 	public readonly queue: PieceKind[] = [];
 	public readonly rows: number;
 	public score = 0;
@@ -120,6 +122,8 @@ export class Game {
 		if (!this.active || this.state !== "playing") {
 			return;
 		}
+
+		this.playedMs += deltaMs;
 
 		if (this.isGrounded()) {
 			this.lockElapsed += deltaMs;

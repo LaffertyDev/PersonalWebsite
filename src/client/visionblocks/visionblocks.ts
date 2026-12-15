@@ -38,6 +38,8 @@ const linesOut = el<HTMLElement>("vb-lines");
 const levelOut = el<HTMLElement>("vb-level");
 const statusBox = el<HTMLElement>("vb-status");
 const statusText = el<HTMLElement>("vb-status-text");
+const statusDetail = el<HTMLElement>("vb-status-detail");
+const timeOut = el<HTMLElement>("vb-time");
 const statusButton = el<HTMLButtonElement>("vb-status-btn");
 const pauseButton = el<HTMLButtonElement>("vb-btn-pause");
 const touchPad = el<HTMLElement>("vb-touch");
@@ -307,13 +309,24 @@ function drawNextPiece(active: Game): void {
 	});
 }
 
+// 0:07, 12:34, or 1:02:03 once past an hour.
+function formatDuration(ms: number): string {
+	const total = Math.floor(ms / 1000);
+	const hours = Math.floor(total / 3600);
+	const minutes = Math.floor((total % 3600) / 60);
+	const seconds = String(total % 60).padStart(2, "0");
+	return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`;
+}
+
 function updateHud(active: Game): void {
-	const key = `${active.score}|${active.lines}|${active.level}|${active.queue[0]}|${active.state}`;
+	const played = formatDuration(active.playedMs);
+	const key = `${played}|${active.score}|${active.lines}|${active.level}|${active.queue[0]}|${active.state}`;
 	if (key === hudKey) {
 		return;
 	}
 	hudKey = key;
 
+	timeOut.textContent = played;
 	scoreOut.textContent = String(active.score);
 	linesOut.textContent = String(active.lines);
 	levelOut.textContent = String(active.level);
@@ -323,6 +336,8 @@ function updateHud(active: Game): void {
 	pauseButton.disabled = active.state === "over";
 	statusBox.hidden = active.state === "playing";
 	statusText.textContent = active.state === "over" ? "Game over" : "Paused";
+	statusDetail.hidden = active.state !== "over";
+	statusDetail.textContent = `You played for ${played}`;
 	statusButton.textContent = active.state === "over" ? "Play again" : "Resume";
 }
 

@@ -199,6 +199,16 @@ html.vb-playing body {
 	}
 }
 
+.vb-status .vb-status-detail {
+	font-size: 1.1rem;
+	font-weight: normal;
+	margin-top: -0.5rem;
+}
+
+.vb-status-detail[hidden] {
+	display: none;
+}
+
 .vb-status {
 	position: absolute;
 	inset: 0;
@@ -246,6 +256,10 @@ html.vb-playing body {
 		grid-column-start: auto;
 	}
 
+	.vb-time {
+		grid-column: 1 / -1;
+	}
+
 	dt {
 		font-size: 0.8em;
 		text-transform: uppercase;
@@ -264,8 +278,12 @@ html.vb-playing body {
 	}
 
 	@media (max-width: 700px) {
-		grid-template-columns: repeat(4, auto);
-		gap: 0.75rem;
+		grid-template-columns: repeat(5, auto);
+		gap: 0.6rem;
+
+		.vb-time {
+			grid-column: auto;
+		}
 
 		dd {
 			font-size: 1.1em;
