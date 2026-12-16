@@ -1,10 +1,13 @@
-import { createCalibration } from "./calibration";
-import { nativePrimariesAvailable, paintColor } from "./color";
+import { CalibrationTarget } from "../vision-common/calibration";
+import { IPalette } from "../vision-common/color";
+import { createColorPanel } from "../vision-common/colorPanel";
+import { el } from "../vision-common/dom";
+import { formatDuration } from "../vision-common/timer";
 import { Game } from "./game";
 import { Action, GamepadPoller, InputHub, KEY_BINDINGS } from "./input";
 import { pieceCells } from "./pieces";
-import { BoardCanvas, boardPixelSize, fitCellSize, IBoardContents, IPalette } from "./renderer";
-import { DEFAULT_SETTINGS, IVisionSettings, loadSettings, parseColorText, saveSettings, sanitizeSettings } from "./settings";
+import { BoardCanvas, boardPixelSize, fitCellSize, IBoardContents } from "./renderer";
+import { DEFAULT_SETTINGS, IVisionSettings, loadSettings, saveSettings, sanitizeSettings } from "./settings";
 
 // Held left/right waits this long before auto-repeating, then repeats at the second rate.
 const SHIFT_DELAY_MS = 170;
@@ -14,14 +17,6 @@ const MAX_FRAME_MS = 100;
 
 type Mode = "config" | "play" | "calibrate";
 type RepeatAction = "left" | "right" | "softDrop";
-
-function el<T extends HTMLElement>(id: string): T {
-	const found = document.getElementById(id);
-	if (!found) {
-		throw new Error(`visionblocks: missing #${id}`);
-	}
-	return found as T;
-}
 
 const root = el<HTMLElement>("vb-root");
 const form = el<HTMLFormElement>("vb-config-form");
@@ -44,7 +39,6 @@ const statusButton = el<HTMLButtonElement>("vb-status-btn");
 const pauseButton = el<HTMLButtonElement>("vb-btn-pause");
 const touchPad = el<HTMLElement>("vb-touch");
 
-const COLOR_FIELDS = ["colorA", "colorB", "colorC", "colorD"] as const;
 const NUMBER_FIELDS = ["cellSize", "columns", "rows", "gridWidth"] as const;
 
 let settings: IVisionSettings = loadSettings();
@@ -60,33 +54,48 @@ const repeatAt: Record<RepeatAction, number> = { left: 0, right: 0, softDrop: 0 
 const input = new InputHub(handleAction);
 const gamepads = new GamepadPoller(input);
 
+const calibrationCanvas = document.createElement("canvas");
+const calibrationBoard = new BoardCanvas(calibrationCanvas);
+const colorPanel = createColorPanel({
+	apply: (colors) => applySettings({ ...settings, ...colors }),
+	colors: () => settings,
+	defaults: DEFAULT_SETTINGS,
+	drawPattern: drawCalibrationPattern,
+	form,
+	names: {
+		colorA: { full: "the falling piece", short: "Falling piece" },
+		colorB: { full: "the landed blocks", short: "Landed blocks" },
+	},
+	onCalibrateClose: () => {
+		mode = "config";
+		renderPreview();
+	},
+	onCalibrateOpen: () => {
+		mode = "calibrate";
+		input.releaseAll();
+	},
+	patternNoun: "squares",
+	root,
+});
+
 function field(name: string): HTMLInputElement | HTMLSelectElement {
 	return form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
 }
 
 // ---------- Configure screen ----------
 
-function hexField(name: string): HTMLInputElement {
-	return form.querySelector(`[data-hex-for="${name}"]`) as HTMLInputElement;
-}
-
 function writeForm(values: IVisionSettings): void {
-	for (const name of COLOR_FIELDS) {
-		field(name).value = values[name];
-	}
 	for (const name of NUMBER_FIELDS) {
 		field(name).value = String(values[name]);
 	}
 	field("touchControls").value = values.touchControls;
-	(field("nativePrimaries") as HTMLInputElement).checked = values.nativePrimaries;
 }
 
 function readForm(): IVisionSettings {
-	const raw: Record<string, unknown> = {};
-	for (const name of [...COLOR_FIELDS, ...NUMBER_FIELDS, "touchControls"]) {
+	const raw: Record<string, unknown> = { ...colorPanel.read() };
+	for (const name of [...NUMBER_FIELDS, "touchControls"]) {
 		raw[name] = field(name).value;
 	}
-	raw.nativePrimaries = (field("nativePrimaries") as HTMLInputElement).checked;
 	// A half-typed number shouldn't wipe the saved value, so blanks fall back to the current setting.
 	for (const name of NUMBER_FIELDS) {
 		if (raw[name] === "") {
@@ -99,25 +108,25 @@ function readForm(): IVisionSettings {
 function applySettings(next: IVisionSettings): void {
 	settings = next;
 	saveSettings(settings);
-	paint = {
-		colorA: paintColor(settings.colorA, settings.nativePrimaries),
-		colorB: paintColor(settings.colorB, settings.nativePrimaries),
-		colorC: paintColor(settings.colorC, settings.nativePrimaries),
-		colorD: paintColor(settings.colorD, settings.nativePrimaries),
-	};
-	root.style.setProperty("--vb-a", paint.colorA);
-	root.style.setProperty("--vb-b", paint.colorB);
-	root.style.setProperty("--vb-c", paint.colorC);
-	root.style.setProperty("--vb-d", paint.colorD);
-	for (const name of COLOR_FIELDS) {
-		const text = hexField(name);
-		// Leave the box alone while someone is typing in it.
-		if (document.activeElement !== text) {
-			text.value = settings[name];
-			text.classList.remove("vb-hex-invalid");
-		}
-	}
+	paint = colorPanel.show(settings);
 	renderPreview();
+}
+
+// A checkerboard of the colour being hidden: big, high-contrast edges are the hardest test.
+function drawCalibrationPattern(stage: HTMLElement, target: CalibrationTarget): void {
+	if (!calibrationCanvas.isConnected) {
+		stage.append(calibrationCanvas);
+	}
+
+	const count = 6;
+	const size = fitCellSize(120, count, count, settings.gridWidth, stage.clientWidth, stage.clientHeight);
+	calibrationBoard.setLayout(count, count, size, settings.gridWidth);
+
+	const isChecked = (x: number, y: number) => (x + y) % 2 === 0;
+	const cells = Array.from({ length: count * count }, (_, i) => [i % count, Math.floor(i / count)] as const);
+	calibrationBoard.draw(paint, target === "colorA"
+		? { active: cells.filter(([x, y]) => isChecked(x, y)), isLocked: () => false }
+		: { active: [], isLocked: isChecked });
 }
 
 // A made-up board so colour choices can be judged before playing.
@@ -309,15 +318,6 @@ function drawNextPiece(active: Game): void {
 	});
 }
 
-// 0:07, 12:34, or 1:02:03 once past an hour.
-function formatDuration(ms: number): string {
-	const total = Math.floor(ms / 1000);
-	const hours = Math.floor(total / 3600);
-	const minutes = Math.floor((total % 3600) / 60);
-	const seconds = String(total % 60).padStart(2, "0");
-	return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`;
-}
-
 function updateHud(active: Game): void {
 	const played = formatDuration(active.playedMs);
 	const key = `${played}|${active.score}|${active.lines}|${active.level}|${active.queue[0]}|${active.state}`;
@@ -380,61 +380,9 @@ function wireConfigScreen(): void {
 		startGame();
 	});
 
-	for (const name of COLOR_FIELDS) {
-		const text = hexField(name);
-		const commit = () => {
-			text.value = settings[name];
-			text.classList.remove("vb-hex-invalid");
-		};
-
-		// Runs before the form-level input listener, which then saves and redraws the preview.
-		text.addEventListener("input", () => {
-			const parsed = parseColorText(text.value);
-			text.classList.toggle("vb-hex-invalid", parsed === null && text.value.trim() !== "");
-			if (parsed) {
-				field(name).value = parsed;
-			}
-		});
-		text.addEventListener("focus", () => text.select());
-		text.addEventListener("blur", commit);
-		text.addEventListener("keydown", (event) => {
-			// Enter confirms the colour instead of submitting the form and starting the game.
-			if (event.key === "Enter") {
-				event.preventDefault();
-				text.blur();
-			} else if (event.key === "Escape") {
-				commit();
-				text.blur();
-			}
-		});
-	}
-
-	const calibration = createCalibration({
-		apply: applySettings,
-		close: () => {
-			mode = "config";
-			document.documentElement.classList.remove("vb-playing");
-			writeForm(settings);
-			applySettings(settings);
-		},
-		paint: () => paint,
-		settings: () => settings,
-	});
-	el<HTMLButtonElement>("vb-calibrate").addEventListener("click", () => {
-		mode = "calibrate";
-		input.releaseAll();
-		document.documentElement.classList.add("vb-playing");
-		calibration.open();
-	});
-
 	el<HTMLButtonElement>("vb-reset").addEventListener("click", () => {
 		writeForm(DEFAULT_SETTINGS);
 		applySettings({ ...DEFAULT_SETTINGS });
-	});
-
-	el<HTMLButtonElement>("vb-swap").addEventListener("click", () => {
-		writeForm({ ...settings, colorA: settings.colorB, colorB: settings.colorA });
-		applySettings(readForm());
 	});
 }
 
@@ -501,9 +449,6 @@ function wirePlayScreen(): void {
 }
 
 function init(): void {
-	el<HTMLElement>("vb-native-note").textContent = nativePrimariesAvailable()
-		? "Your screen is wide-colour, so this keeps red from lighting green subpixels and green from lighting red ones."
-		: "Not available on this screen or browser, so colours are drawn normally.";
 	writeForm(settings);
 	applySettings(settings);
 	wireConfigScreen();

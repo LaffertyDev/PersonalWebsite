@@ -9,37 +9,7 @@
 			</p>
 			<div class="vb-config">
 				<form id="vb-config-form" class="vb-config-form" autocomplete="off">
-					<fieldset>
-						<legend>Colours</legend>
-						<div class="vb-color-row">
-							<input type="color" name="colorA" id="vb-colorA" />
-							<label for="vb-colorA"><strong>Color A</strong>: falling piece</label>
-							<input type="text" class="vb-hex" data-hex-for="colorA" aria-label="Color A value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
-						</div>
-						<div class="vb-color-row">
-							<input type="color" name="colorB" id="vb-colorB" />
-							<label for="vb-colorB"><strong>Color B</strong>: landed blocks</label>
-							<input type="text" class="vb-hex" data-hex-for="colorB" aria-label="Color B value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
-						</div>
-						<div class="vb-color-row">
-							<input type="color" name="colorC" id="vb-colorC" />
-							<label for="vb-colorC"><strong>Color C</strong>: gridlines and text</label>
-							<input type="text" class="vb-hex" data-hex-for="colorC" aria-label="Color C value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
-						</div>
-						<div class="vb-color-row">
-							<input type="color" name="colorD" id="vb-colorD" />
-							<label for="vb-colorD"><strong>Color D</strong>: background</label>
-							<input type="text" class="vb-hex" data-hex-for="colorD" aria-label="Color D value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
-						</div>
-						<button type="button" id="vb-swap" class="laff-btn">Swap A and B (switch eyes)</button>
-						<label class="vb-check">
-							<input type="checkbox" name="nativePrimaries" />
-							<span>Use the screen's pure red and green</span>
-						</label>
-						<p id="vb-native-note" class="vb-field-note"></p>
-						<button type="button" id="vb-calibrate" class="vb-calibrate">Calibrate for my glasses</button>
-						<p class="vb-field-note">Can you still see a colour through the lens that should hide it? Calibrate tunes the colours to your glasses, one lens at a time.</p>
-					</fieldset>
+					{{> vision-colors nameA="falling piece" nameB="landed blocks" nameC="gridlines and text"}}
 					<fieldset>
 						<legend>Board</legend>
 						<label class="vb-number-row">
@@ -132,30 +102,7 @@
 		</div>
 	</div>
 
-	<div id="vb-cal" class="vb-play vb-cal" tabindex="-1" hidden>
-		<div id="vb-cal-stage" class="vb-cal-stage">
-			<canvas id="vb-cal-canvas"></canvas>
-		</div>
-		<div class="vb-cal-panel">
-			<p id="vb-cal-step" class="vb-cal-step"></p>
-			<ol id="vb-cal-instructions" class="vb-cal-instructions"></ol>
-			<label class="vb-slider">
-				<span id="vb-cal-bright-label">Brightness</span>
-				<input type="range" id="vb-cal-bright" min="0" max="255" step="1" />
-				<output id="vb-cal-bright-out"></output>
-			</label>
-			<label class="vb-slider">
-				<span id="vb-cal-bg-label">Background</span>
-				<input type="range" id="vb-cal-bg" min="0" max="160" step="1" />
-				<output id="vb-cal-bg-out"></output>
-			</label>
-			<div class="vb-cal-buttons">
-				<button type="button" id="vb-cal-back">Back</button>
-				<button type="button" id="vb-cal-next">Next</button>
-				<button type="button" id="vb-cal-cancel">Cancel</button>
-			</div>
-		</div>
-	</div>
+	{{> vision-calibration}}
 </div>
 
 <script type="module" src="/dist/visionblocks.bundle.js"></script>

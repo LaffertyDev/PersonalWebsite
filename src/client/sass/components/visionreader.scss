@@ -1,0 +1,90 @@
+// Vision Reader: two-eye reading activity (src/client/visionreader).
+// Shares the configure, overlay and calibration styles in visionblocks.scss.
+
+.vr-source,
+.vr-input {
+	width: 100%;
+	min-width: 0;
+	font-size: 1rem; // under 16px makes iOS Safari zoom in on focus
+	padding: 0.4em;
+}
+
+.vr-input {
+	font-family: inherit;
+	resize: vertical;
+}
+
+.vr-text {
+	width: 100%;
+	max-width: 38em;
+	color: var(--vb-c);
+	font-family: var(--vr-font);
+	font-size: var(--vr-size);
+	font-weight: var(--vr-weight);
+	line-height: var(--vr-line);
+	overflow-wrap: anywhere;
+	// Keeps coloured edges from sub-pixel smoothing out of the text, since they'd leak to the other eye.
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+
+	p {
+		margin: 0 0 1em;
+		font-size: inherit;
+		white-space: pre-line;
+	}
+}
+
+.vr-a { color: var(--vb-a); }
+.vr-b { color: var(--vb-b); }
+
+.vb-play.vr-read {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr);
+	grid-template-areas:
+		"bar"
+		"text";
+	touch-action: auto;
+	user-select: text;
+	-webkit-user-select: text;
+}
+
+.vr-bar {
+	grid-area: bar;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+
+.vr-bar-buttons {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.vr-time {
+	font-variant-numeric: tabular-nums;
+}
+
+.vr-scroll {
+	grid-area: text;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	outline: none;
+	scrollbar-color: var(--vb-c) var(--vb-d);
+
+	.vr-text {
+		margin: 0 auto;
+		padding: 0 0.5rem 40vh;
+	}
+}
+
+.vr-concealed {
+	visibility: hidden;
+}
+
+.vb-play .vr-cal-text {
+	font-size: max(var(--vr-size), 2rem);
+
+	&.vr-a { color: var(--vb-a); }
+	&.vr-b { color: var(--vb-b); }
+}
