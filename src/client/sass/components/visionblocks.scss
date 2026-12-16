@@ -28,6 +28,10 @@ html.vb-playing body {
 
 .vb-config-form fieldset {
 	display: grid;
+	// Fieldsets and grid columns both refuse to shrink below their contents by default, so one wide control
+	// (such as a dropdown with long options) would stretch everything past the edge of the panel.
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
 	gap: 0.5rem;
 }
 

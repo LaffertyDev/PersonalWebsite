@@ -3,8 +3,12 @@
 
 .vr-source,
 .vr-input {
+	box-sizing: border-box;
+	display: block;
 	width: 100%;
 	min-width: 0;
+	max-width: 100%;
+	margin: 0;
 	font-size: 1rem; // under 16px makes iOS Safari zoom in on focus
 	padding: 0.4em;
 }

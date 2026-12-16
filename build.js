@@ -1,5 +1,6 @@
 import * as sass from "sass"
 
+import { createHash } from "crypto"
 import fs from "fs"
 import handlebars from "handlebars"
 
@@ -17,6 +18,16 @@ class BuildSystem {
 	BuildStatic() {
 		fs.cpSync("src/static", "www", { recursive: true });
 		console.log("copied src/static to www");
+	}
+
+	// Adds a content hash to stylesheet and script URLs. Pages are always fetched fresh but browsers keep these
+	// files for hours, so without it a deploy can show a new page with the old styles or code.
+	// Needs the CSS and bundles to be built already, which `npm run build` does.
+	VersionAssets(html) {
+		return html.replace(/(href|src)="(\/?(?:bundle\.css|dist\/[^"?]+\.js))"/g, (_match, attribute, url) => {
+			const hash = createHash("sha256").update(fs.readFileSync(`www/${url}`)).digest("hex").slice(0, 10);
+			return `${attribute}="${url}?v=${hash}"`;
+		});
 	}
 
 	BuildHTML() {
@@ -46,9 +57,9 @@ class BuildSystem {
 			const file = fs.readFileSync(filePath, "utf8");
 			const template = handlebars.compile(file);
 			const generated = template({});
-			const withLayout = layoutTemplate({
+			const withLayout = this.VersionAssets(layoutTemplate({
 				body: generated
-			});
+			}));
 
 			const viewFileName = `${view}.html`;
 			const writeFilePath = `${outDirectory}/${viewFileName}`;
