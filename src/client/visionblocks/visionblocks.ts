@@ -8,6 +8,7 @@ import { Action, GamepadPoller, InputHub, KEY_BINDINGS } from "./input";
 import { pieceCells } from "./pieces";
 import { BoardCanvas, boardPixelSize, fitCellSize, IBoardContents } from "./renderer";
 import { DEFAULT_SETTINGS, IVisionSettings, loadSettings, saveSettings, sanitizeSettings } from "./settings";
+import { SwapSchedule } from "./swap";
 
 // Held left/right waits this long before auto-repeating, then repeats at the second rate.
 const SHIFT_DELAY_MS = 170;
@@ -39,13 +40,15 @@ const statusButton = el<HTMLButtonElement>("vb-status-btn");
 const pauseButton = el<HTMLButtonElement>("vb-btn-pause");
 const touchPad = el<HTMLElement>("vb-touch");
 
-const NUMBER_FIELDS = ["cellSize", "columns", "rows", "gridWidth"] as const;
+const NUMBER_FIELDS = ["cellSize", "columns", "rows", "gridWidth", "swapMinSeconds", "swapMaxSeconds"] as const;
 
 let settings: IVisionSettings = loadSettings();
 // The colours actually painted: the stored hex values, possibly as Display P3 (see color.ts).
 let paint: IPalette = settings;
 let mode: Mode = "config";
 let game: Game | null = null;
+// Present only while playing with colour swapping on.
+let swaps: SwapSchedule | null = null;
 let lastFrame = performance.now();
 let lastHorizontal: "left" | "right" = "left";
 let hudKey = "";
@@ -89,10 +92,11 @@ function writeForm(values: IVisionSettings): void {
 		field(name).value = String(values[name]);
 	}
 	field("touchControls").value = values.touchControls;
+	(field("swapColors") as HTMLInputElement).checked = values.swapColors;
 }
 
 function readForm(): IVisionSettings {
-	const raw: Record<string, unknown> = { ...colorPanel.read() };
+	const raw: Record<string, unknown> = { ...colorPanel.read(), swapColors: (field("swapColors") as HTMLInputElement).checked };
 	for (const name of [...NUMBER_FIELDS, "touchControls"]) {
 		raw[name] = field(name).value;
 	}
@@ -109,6 +113,8 @@ function applySettings(next: IVisionSettings): void {
 	settings = next;
 	saveSettings(settings);
 	paint = colorPanel.show(settings);
+	field("swapMinSeconds").disabled = !settings.swapColors;
+	field("swapMaxSeconds").disabled = !settings.swapColors;
 	renderPreview();
 }
 
@@ -198,6 +204,7 @@ function startGame(): void {
 	writeForm(settings);
 
 	game = new Game(settings.columns, settings.rows);
+	swaps = settings.swapColors ? new SwapSchedule(settings.swapMinSeconds, settings.swapMaxSeconds) : null;
 	mode = "play";
 	input.releaseAll();
 	touchPad.hidden = !wantsTouchControls();
@@ -305,6 +312,10 @@ function processHeldInputs(active: Game, now: number): void {
 	}
 }
 
+function playPaint(): IPalette {
+	return swaps?.isSwapped ? { ...paint, colorA: paint.colorB, colorB: paint.colorA } : paint;
+}
+
 function drawNextPiece(active: Game): void {
 	const kind = active.queue[0];
 	const cells = pieceCells(kind, 0);
@@ -312,7 +323,7 @@ function drawNextPiece(active: Game): void {
 	const maxX = Math.max(...cells.map(([x]) => x));
 	const minY = Math.min(...cells.map(([, y]) => y));
 	const offsetX = Math.floor((4 - (maxX - minX + 1)) / 2) - minX;
-	nextPiece.draw(paint, {
+	nextPiece.draw(playPaint(), {
 		active: cells.map(([x, y]) => [x + offsetX, y - minY] as const),
 		isLocked: () => false,
 	});
@@ -320,7 +331,7 @@ function drawNextPiece(active: Game): void {
 
 function updateHud(active: Game): void {
 	const played = formatDuration(active.playedMs);
-	const key = `${played}|${active.score}|${active.lines}|${active.level}|${active.queue[0]}|${active.state}`;
+	const key = `${played}|${active.score}|${active.lines}|${active.level}|${active.queue[0]}|${active.state}|${swaps?.isSwapped}`;
 	if (key === hudKey) {
 		return;
 	}
@@ -342,7 +353,7 @@ function updateHud(active: Game): void {
 }
 
 function render(active: Game): void {
-	board.draw(paint, { active: active.activeCells(), isLocked: (x, y) => active.isLocked(x, y) });
+	board.draw(playPaint(), { active: active.activeCells(), isLocked: (x, y) => active.isLocked(x, y) });
 	updateHud(active);
 }
 
@@ -356,6 +367,7 @@ function frame(now: number): void {
 		if (game.state === "playing") {
 			processHeldInputs(game, now);
 			game.tick(delta);
+			swaps?.update(game.playedMs);
 		}
 		render(game);
 	}
