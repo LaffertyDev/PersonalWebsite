@@ -1,0 +1,77 @@
+// Configuration for the two-eye reading activity, persisted in localStorage.
+//
+// Colour roles:
+//   A = words only one eye sees, B = words only the other eye sees
+//   C = normal text (both eyes), D = background
+
+import { IColorSettings, sanitizeColors } from "../vision-common/color";
+import { clampInt, clampNumber, IRange } from "../vision-common/numbers";
+import { loadStored, loadStoredObject, saveStored } from "../vision-common/storage";
+
+export type FontChoice = "serif" | "sans";
+
+// The user's own text, or the number of a Federalist paper.
+export const OWN_TEXT = "own";
+
+export interface IReaderSettings extends IColorSettings {
+	// Thicker strokes look brighter without leaking any more light to the other eye.
+	bold: boolean;
+	// Percentage of words drawn in colour A or B rather than normal text.
+	coloredShare: number;
+	font: FontChoice;
+	fontSize: number;
+	lineHeight: number;
+	source: string;
+}
+
+export const DEFAULT_SETTINGS: Readonly<IReaderSettings> = {
+	bold: true,
+	colorA: "#ff0000",
+	colorB: "#00ff00",
+	// Colours A and B combined, at 60%: both eyes see it, so at full strength it outshines the coloured words.
+	colorC: "#999900",
+	colorD: "#000000",
+	coloredShare: 50,
+	font: "sans",
+	fontSize: 28,
+	lineHeight: 1.6,
+	nativePrimaries: true,
+	source: OWN_TEXT,
+};
+
+const LIMITS: Readonly<Record<"coloredShare" | "fontSize" | "lineHeight", IRange>> = {
+	coloredShare: { max: 100, min: 0 },
+	fontSize: { max: 96, min: 10 },
+	lineHeight: { max: 3, min: 1 },
+};
+
+const SETTINGS_KEY = "visionreader.settings.v1";
+const OWN_TEXT_KEY = "visionreader.owntext.v1";
+
+export function sanitizeSettings(raw: Partial<Record<keyof IReaderSettings, unknown>>): IReaderSettings {
+	return {
+		...sanitizeColors(raw, DEFAULT_SETTINGS),
+		bold: raw.bold === undefined ? DEFAULT_SETTINGS.bold : raw.bold === true,
+		coloredShare: clampInt(raw.coloredShare, LIMITS.coloredShare, DEFAULT_SETTINGS.coloredShare),
+		font: raw.font === "serif" ? "serif" : "sans",
+		fontSize: clampInt(raw.fontSize, LIMITS.fontSize, DEFAULT_SETTINGS.fontSize),
+		lineHeight: clampNumber(raw.lineHeight, LIMITS.lineHeight, DEFAULT_SETTINGS.lineHeight),
+		source: typeof raw.source === "string" && /^\d+$/.test(raw.source) ? raw.source : OWN_TEXT,
+	};
+}
+
+export function loadSettings(): IReaderSettings {
+	return sanitizeSettings(loadStoredObject(SETTINGS_KEY));
+}
+
+export function saveSettings(settings: IReaderSettings): void {
+	saveStored(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+export function loadOwnText(): string {
+	return loadStored(OWN_TEXT_KEY) ?? "";
+}
+
+export function saveOwnText(text: string): void {
+	saveStored(OWN_TEXT_KEY, text);
+}

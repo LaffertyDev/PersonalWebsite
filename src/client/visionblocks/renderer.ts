@@ -1,11 +1,5 @@
+import { IPalette } from "../vision-common/color";
 import { Cell } from "./pieces";
-
-export interface IPalette {
-	colorA: string;
-	colorB: string;
-	colorC: string;
-	colorD: string;
-}
 
 export interface IBoardContents {
 	active: readonly Cell[];

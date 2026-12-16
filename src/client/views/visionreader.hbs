@@ -1,0 +1,89 @@
+<div id="vb-root" class="vb-root">
+	<section>
+		<header>Vision Reader: Configure</header>
+		<div class="laff-section-copy">
+			<p>
+				An anti-suppression reading activity for red/green glasses. Some words are drawn so only one eye can see them,
+				some so only the other eye can, and the rest are normal. You need both eyes to read every word.
+			</p>
+			<div class="vb-config">
+				<form id="vr-form" class="vb-config-form" autocomplete="off">
+					<fieldset>
+						<legend>Text</legend>
+						<select id="vr-source" class="vr-source" aria-label="Choose a text">
+							<option value="own">My own text (paste below)</option>
+							<optgroup id="vr-papers" label="The Federalist Papers"></optgroup>
+						</select>
+						<textarea id="vr-input" class="vr-input" rows="8" aria-label="Text to read" placeholder="Paste text here, or choose a paper above."></textarea>
+						<p id="vr-message" class="vb-field-note" role="status"></p>
+					</fieldset>
+					{{> vision-colors nameA="words for one eye" nameB="words for the other eye" nameC="normal text"}}
+					<fieldset>
+						<legend>Reading</legend>
+						<label class="vb-slider">
+							<span>Words that need one eye</span>
+							<input type="range" name="coloredShare" min="0" max="100" step="5" />
+							<output id="vr-share-out"></output>
+						</label>
+						<label class="vb-slider">
+							<span>Normal text brightness</span>
+							<input type="range" name="normalLevel" min="10" max="100" step="1" />
+							<output id="vr-normal-out"></output>
+						</label>
+						<label class="vb-check">
+							<input type="checkbox" name="bold" />
+							<span>Bold text (makes the coloured words look brighter)</span>
+						</label>
+						<label class="vb-number-row">
+							<span>Text size (px)</span>
+							<input type="number" name="fontSize" min="10" max="96" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Line spacing</span>
+							<input type="number" name="lineHeight" min="1" max="3" step="0.1" inputmode="decimal" />
+						</label>
+						<label class="vb-number-row">
+							<span>Font</span>
+							<select name="font">
+								<option value="serif">Serif</option>
+								<option value="sans">Sans-serif</option>
+							</select>
+						</label>
+					</fieldset>
+					<div class="vb-actions">
+						<button type="submit" class="vb-start">Start</button>
+						<button type="button" id="vb-reset" class="laff-btn">Reset to defaults</button>
+					</div>
+					<p class="vb-field-note">While reading: P pauses, Escape finishes. The Federalist Papers text is from the <a href="https://guides.loc.gov/federalist-papers/full-text">Library of Congress</a>.</p>
+				</form>
+				<div class="vb-preview-column">
+					<div class="vb-preview">
+						<div id="vr-preview" class="vr-text"></div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<div id="vr-read" class="vb-play vr-read" hidden>
+		<div class="vr-bar">
+			<span>Time <strong id="vr-time" class="vr-time">0:00</strong></span>
+			<span class="vr-bar-buttons">
+				<button type="button" id="vr-pause">Pause</button>
+				<button type="button" id="vr-finish">Finish</button>
+			</span>
+		</div>
+		<div id="vr-scroll" class="vr-scroll" tabindex="0">
+			<article id="vr-text" class="vr-text"></article>
+		</div>
+		<div id="vr-status" class="vb-status" hidden>
+			<p id="vr-status-text"></p>
+			<p id="vr-status-detail" class="vb-status-detail"></p>
+			<button type="button" id="vr-resume">Resume</button>
+			<button type="button" id="vr-configure">Configure</button>
+		</div>
+	</div>
+	{{> vision-calibration}}
+</div>
+
+<script type="module" src="/dist/visionreader.bundle.js"></script>

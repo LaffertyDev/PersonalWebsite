@@ -5,29 +5,34 @@
 //  2. if a faint shape remains, raises the background in the channel that lens passes, so the leaked light
 //     matches the background and has no edge to see.
 
-import { parseHex, Rgb, toHex } from "./color";
-import { BoardCanvas, fitCellSize, IPalette } from "./renderer";
-import { DEFAULT_SETTINGS, IVisionSettings } from "./settings";
+import { IColorSettings, parseHex, Rgb, toHex } from "./color";
+import { el } from "./dom";
 
-export interface ICalibrationHost {
-	apply: (next: IVisionSettings) => void;
-	close: () => void;
-	paint: () => IPalette;
-	settings: () => IVisionSettings;
+export type CalibrationTarget = "colorA" | "colorB";
+
+export interface ITargetNames {
+	// Mid-sentence, e.g. "the falling piece".
+	full: string;
+	// Slider label, e.g. "Falling piece".
+	short: string;
 }
 
-type Target = "colorA" | "colorB";
+// What an activity supplies; the markup is the vision-calibration partial.
+export interface ICalibrationHost {
+	apply: (next: IColorSettings) => void;
+	close: () => void;
+	colors: () => IColorSettings;
+	defaults: IColorSettings;
+	// Fills the stage with a test pattern in the target colour. Called again on every change and resize.
+	drawPattern: (stage: HTMLElement, target: CalibrationTarget) => void;
+	names: Record<CalibrationTarget, ITargetNames>;
+	// What the pattern is made of, e.g. "squares" or "words".
+	patternNoun: string;
+}
+
 type Lens = "red" | "green";
 
-const STEPS: readonly Target[] = ["colorA", "colorB"];
-const PATTERN_COLUMNS = 6;
-const PATTERN_ROWS = 6;
-const TARGET_NAMES: Record<Target, string> = { colorA: "the falling piece (Color A)", colorB: "the landed blocks (Color B)" };
-const SHORT_NAMES: Record<Target, string> = { colorA: "Falling piece", colorB: "Landed blocks" };
-
-function el<T extends HTMLElement>(id: string): T {
-	return document.getElementById(id) as T;
-}
+const STEPS: readonly CalibrationTarget[] = ["colorA", "colorB"];
 
 // A green lens blocks red light and vice versa, so a mostly-red colour is the green lens's job to hide.
 function blockingLens(hex: string): Lens {
@@ -53,7 +58,6 @@ function hueOf(hex: string, fallback: string): Rgb {
 export function createCalibration(host: ICalibrationHost): { open: () => void } {
 	const overlay = el<HTMLElement>("vb-cal");
 	const stage = el<HTMLElement>("vb-cal-stage");
-	const pattern = new BoardCanvas(el<HTMLCanvasElement>("vb-cal-canvas"));
 	const stepOut = el<HTMLElement>("vb-cal-step");
 	const instructions = el<HTMLElement>("vb-cal-instructions");
 	const brightness = el<HTMLInputElement>("vb-cal-bright");
@@ -66,10 +70,10 @@ export function createCalibration(host: ICalibrationHost): { open: () => void } 
 	const nextButton = el<HTMLButtonElement>("vb-cal-next");
 
 	let step = 0;
-	let snapshot: IVisionSettings = host.settings();
-	const hues: Record<Target, Rgb> = { colorA: [1, 0, 0], colorB: [0, 1, 0] };
+	let snapshot: IColorSettings = host.colors();
+	const hues: Record<CalibrationTarget, Rgb> = { colorA: [1, 0, 0], colorB: [0, 1, 0] };
 
-	function target(): Target {
+	function target(): CalibrationTarget {
 		return STEPS[step];
 	}
 
@@ -83,41 +87,25 @@ export function createCalibration(host: ICalibrationHost): { open: () => void } 
 			return;
 		}
 
-		const s = host.settings();
-		const size = fitCellSize(120, PATTERN_COLUMNS, PATTERN_ROWS, s.gridWidth, stage.clientWidth, stage.clientHeight);
-		pattern.setLayout(PATTERN_COLUMNS, PATTERN_ROWS, size, s.gridWidth);
-
-		// A checkerboard of the colour being hidden: big, high-contrast edges are the hardest test.
-		const checker = (x: number, y: number) => (x + y) % 2 === 0;
-		const cells: [number, number][] = [];
-		for (let y = 0; y < PATTERN_ROWS; y++) {
-			for (let x = 0; x < PATTERN_COLUMNS; x++) {
-				if (checker(x, y)) {
-					cells.push([x, y]);
-				}
-			}
-		}
-		pattern.draw(host.paint(), target() === "colorA"
-			? { active: cells, isLocked: () => false }
-			: { active: [], isLocked: checker });
+		host.drawPattern(stage, target());
 	}
 
 	function showStep(): void {
-		const s = host.settings();
+		const s = host.colors();
 		const t = target();
 		const blocking = lens();
 		const seeing: Lens = blocking === "green" ? "red" : "green";
 		const channel = maskChannel(blocking);
 
-		stepOut.textContent = `Step ${step + 1} of ${STEPS.length}: hide ${TARGET_NAMES[t]} from the ${blocking} lens`;
+		stepOut.textContent = `Step ${step + 1} of ${STEPS.length}: hide ${host.names[t].full} (${t === "colorA" ? "Color A" : "Color B"}) from the ${blocking} lens`;
 		instructions.innerHTML = [
 			`Cover or close the eye behind the <strong>${seeing}</strong> lens, so you only look through the <strong>${blocking}</strong> lens.`,
-			`Lower <em>${SHORT_NAMES[t]} brightness</em> until the checkered squares disappear.`,
-			`If a faint shape is still there, raise <em>Background ${blocking}</em> until the squares blend into the background.`,
-			`Open both eyes: the ${seeing}-lens eye should still see the squares clearly. If they're too faint, raise the brightness and use more background instead.`,
+			`Lower <em>${host.names[t].short} brightness</em> until the ${host.patternNoun} disappear.`,
+			`If a faint shape is still there, raise <em>Background ${blocking}</em> until the ${host.patternNoun} blend into the background.`,
+			`Open both eyes: the ${seeing}-lens eye should still see the ${host.patternNoun} clearly. If they're too faint, raise the brightness and use more background instead.`,
 		].map((line) => `<li>${line}</li>`).join("");
 
-		brightnessLabel.textContent = `${SHORT_NAMES[t]} brightness`;
+		brightnessLabel.textContent = `${host.names[t].short} brightness`;
 		brightness.value = String(Math.max(...parseHex(s[t])));
 		backgroundLabel.textContent = `Background ${blocking}`;
 		background.value = String(parseHex(s.colorD)[channel]);
@@ -129,13 +117,13 @@ export function createCalibration(host: ICalibrationHost): { open: () => void } 
 	}
 
 	function updateOutputs(): void {
-		const s = host.settings();
+		const s = host.colors();
 		brightnessOut.textContent = `${Math.round(Number(brightness.value) / 2.55)}% (${s[target()]})`;
 		backgroundOut.textContent = `${background.value} (${s.colorD})`;
 	}
 
 	function onSlider(): void {
-		const s = host.settings();
+		const s = host.colors();
 		const t = target();
 		const level = Number(brightness.value);
 		const backgroundRgb = parseHex(s.colorD);
@@ -182,9 +170,9 @@ export function createCalibration(host: ICalibrationHost): { open: () => void } 
 
 	return {
 		open: () => {
-			snapshot = host.settings();
-			hues.colorA = hueOf(snapshot.colorA, DEFAULT_SETTINGS.colorA);
-			hues.colorB = hueOf(snapshot.colorB, DEFAULT_SETTINGS.colorB);
+			snapshot = host.colors();
+			hues.colorA = hueOf(snapshot.colorA, host.defaults.colorA);
+			hues.colorB = hueOf(snapshot.colorB, host.defaults.colorB);
 			step = 0;
 			overlay.hidden = false;
 			showStep();

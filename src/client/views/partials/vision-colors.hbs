@@ -1,0 +1,31 @@
+<fieldset>
+	<legend>Colours</legend>
+	<div class="vb-color-row">
+		<input type="color" name="colorA" id="vb-colorA" />
+		<label for="vb-colorA"><strong>Color A</strong>: {{nameA}}</label>
+		<input type="text" class="vb-hex" data-hex-for="colorA" aria-label="Color A value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
+	</div>
+	<div class="vb-color-row">
+		<input type="color" name="colorB" id="vb-colorB" />
+		<label for="vb-colorB"><strong>Color B</strong>: {{nameB}}</label>
+		<input type="text" class="vb-hex" data-hex-for="colorB" aria-label="Color B value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
+	</div>
+	<div class="vb-color-row">
+		<input type="color" name="colorC" id="vb-colorC" />
+		<label for="vb-colorC"><strong>Color C</strong>: {{nameC}}</label>
+		<input type="text" class="vb-hex" data-hex-for="colorC" aria-label="Color C value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
+	</div>
+	<div class="vb-color-row">
+		<input type="color" name="colorD" id="vb-colorD" />
+		<label for="vb-colorD"><strong>Color D</strong>: background</label>
+		<input type="text" class="vb-hex" data-hex-for="colorD" aria-label="Color D value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
+	</div>
+	<button type="button" id="vb-swap" class="laff-btn">Swap A and B (switch eyes)</button>
+	<label class="vb-check">
+		<input type="checkbox" name="nativePrimaries" />
+		<span>Use the screen's pure red and green</span>
+	</label>
+	<p id="vb-native-note" class="vb-field-note"></p>
+	<button type="button" id="vb-calibrate" class="vb-calibrate">Calibrate for my glasses</button>
+	<p class="vb-field-note">Can you still see a colour through the lens that should hide it? Calibrate tunes the colours to your glasses, one lens at a time.</p>
+</fieldset>
