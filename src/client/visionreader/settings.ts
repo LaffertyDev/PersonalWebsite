@@ -21,6 +21,8 @@ export interface IReaderSettings extends IColorSettings {
 	font: FontChoice;
 	fontSize: number;
 	lineHeight: number;
+	// Brightness of normal text as a percentage of colours A and B combined.
+	normalLevel: number;
 	source: string;
 }
 
@@ -36,13 +38,15 @@ export const DEFAULT_SETTINGS: Readonly<IReaderSettings> = {
 	fontSize: 28,
 	lineHeight: 1.6,
 	nativePrimaries: true,
+	normalLevel: 60,
 	source: OWN_TEXT,
 };
 
-const LIMITS: Readonly<Record<"coloredShare" | "fontSize" | "lineHeight", IRange>> = {
+const LIMITS: Readonly<Record<"coloredShare" | "fontSize" | "lineHeight" | "normalLevel", IRange>> = {
 	coloredShare: { max: 100, min: 0 },
 	fontSize: { max: 96, min: 10 },
 	lineHeight: { max: 3, min: 1 },
+	normalLevel: { max: 100, min: 10 },
 };
 
 const SETTINGS_KEY = "visionreader.settings.v1";
@@ -56,6 +60,7 @@ export function sanitizeSettings(raw: Partial<Record<keyof IReaderSettings, unkn
 		font: raw.font === "serif" ? "serif" : "sans",
 		fontSize: clampInt(raw.fontSize, LIMITS.fontSize, DEFAULT_SETTINGS.fontSize),
 		lineHeight: clampNumber(raw.lineHeight, LIMITS.lineHeight, DEFAULT_SETTINGS.lineHeight),
+		normalLevel: clampInt(raw.normalLevel, LIMITS.normalLevel, DEFAULT_SETTINGS.normalLevel),
 		source: typeof raw.source === "string" && /^\d+$/.test(raw.source) ? raw.source : OWN_TEXT,
 	};
 }

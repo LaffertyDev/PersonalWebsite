@@ -1,7 +1,7 @@
 // The colour controls shared by the red/green activities: pickers, typed values, swap, pure primaries, calibration.
 // Markup comes from the vision-colors and vision-calibration partials, inside the activity's own <form>.
 
-import { CalibrationTarget, createCalibration, ITargetNames } from "./calibration";
+import { CalibrationTarget, createCalibration, ICalibrationStep, ITargetNames } from "./calibration";
 import { COLOR_FIELDS, IColorSettings, IPalette, nativePrimariesAvailable, parseColorText, toPalette } from "./color";
 import { el } from "./dom";
 
@@ -11,6 +11,8 @@ export interface IColorPanelHost {
 	colors: () => IColorSettings;
 	defaults: IColorSettings;
 	drawPattern: (stage: HTMLElement, target: CalibrationTarget) => void;
+	// Calibration steps particular to this activity, shown after the shared ones.
+	extraSteps?: readonly ICalibrationStep[];
 	form: HTMLFormElement;
 	names: Record<CalibrationTarget, ITargetNames>;
 	onCalibrateClose?: () => void;
@@ -114,6 +116,7 @@ export function createColorPanel(host: IColorPanelHost): IColorPanel {
 		colors: host.colors,
 		defaults: host.defaults,
 		drawPattern: host.drawPattern,
+		extraSteps: host.extraSteps,
 		names: host.names,
 		patternNoun: host.patternNoun,
 	});

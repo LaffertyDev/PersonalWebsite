@@ -15,6 +15,16 @@ export function toHex(channels: readonly number[]): string {
 	return "#" + channels.map((c) => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, "0")).join("");
 }
 
+// The colour's hue with its brightest channel at 1, so a brightness slider keeps the hue.
+export function hueOf(hex: string, fallback: string): Rgb {
+	let rgb = parseHex(hex);
+	if (Math.max(...rgb) === 0) {
+		rgb = parseHex(fallback);
+	}
+	const peak = Math.max(...rgb);
+	return rgb.map((c) => c / peak) as Rgb;
+}
+
 let nativeSupport: boolean | null = null;
 
 // True when the screen is wide-colour and this browser can paint both CSS and canvas in Display P3.
@@ -102,4 +112,10 @@ export function toPalette(colors: IColorSettings): IPalette {
 		colorC: paintColor(colors.colorC, colors.nativePrimaries),
 		colorD: paintColor(colors.colorD, colors.nativePrimaries),
 	};
+}
+
+// Colours A and B together, so each lens shows it in the same colour as that eye's own things.
+export function combinedColor(colors: IColorSettings, percent = 100): string {
+	const b = parseHex(colors.colorB);
+	return toHex(parseHex(colors.colorA).map((channel, i) => Math.max(channel, b[i]) * percent / 100));
 }

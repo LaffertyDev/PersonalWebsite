@@ -1,0 +1,72 @@
+<div id="vb-root" class="vb-root">
+	<section>
+		<header>Worth 4 Dot: Configure</header>
+		<div class="laff-section-copy">
+			<p>
+				Four dots in a diamond for red/green glasses. One eye sees the left, right and bottom dots, and the other sees
+				the top and bottom dots. Move the two sets apart and keep the bottom dot as one.
+			</p>
+			<div class="vb-config">
+				<form id="w4-form" class="vb-config-form" autocomplete="off">
+					{{> vision-colors nameA="left, right, bottom" nameB="top, bottom" nameC="numbers and text"}}
+					<fieldset>
+						<legend>Dots</legend>
+						<label class="vb-number-row">
+							<span>Circle radius (px)</span>
+							<input type="number" name="radius" min="2" max="300" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Circle line width (px, 0 is solid)</span>
+							<input type="number" name="lineWidth" min="0" max="300" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Horizontal distance (px)</span>
+							<input type="number" name="horizontalGap" min="0" max="2000" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Vertical distance (px)</span>
+							<input type="number" name="verticalGap" min="0" max="2000" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Movement per press (px)</span>
+							<input type="number" name="step" min="1" max="100" step="1" inputmode="numeric" />
+						</label>
+						<p class="vb-field-note">Distances are between the centres of opposite dots.</p>
+					</fieldset>
+					<div class="vb-actions">
+						<button type="submit" class="vb-start">Start</button>
+						<button type="button" id="vb-reset" class="laff-btn">Reset to defaults</button>
+					</div>
+					<p class="vb-field-note">Left arrow moves Color A left and Color B right. Right arrow does the opposite. Escape returns here.</p>
+				</form>
+				<div class="vb-preview-column">
+					<div id="w4-preview" class="vb-preview">
+						<canvas id="w4-preview-canvas" aria-label="Example dots using the chosen colours"></canvas>
+					</div>
+					<p id="w4-preview-note" class="vb-preview-note"></p>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<div id="w4-play" class="vb-play w4-play" tabindex="-1" hidden>
+		<div class="w4-bar">
+			<span>Color A <strong id="w4-offset-a">0</strong></span>
+			<span class="w4-bar-buttons">
+				<button type="button" id="w4-center">Center</button>
+				<button type="button" id="w4-configure">Configure</button>
+			</span>
+			<span>Color B <strong id="w4-offset-b">0</strong></span>
+		</div>
+		<div id="w4-stage" class="w4-stage">
+			<canvas id="w4-canvas" aria-label="Worth 4 dot diamond"></canvas>
+		</div>
+		<div class="w4-touch">
+			<button type="button" id="w4-left" aria-label="Move Color A left and Color B right">&#x25C0;</button>
+			<button type="button" id="w4-right" aria-label="Move Color A right and Color B left">&#x25B6;</button>
+		</div>
+	</div>
+	{{> vision-calibration}}
+</div>
+
+<script type="module" src="/dist/worth4dot.bundle.js"></script>

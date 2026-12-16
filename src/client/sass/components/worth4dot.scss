@@ -1,0 +1,62 @@
+// Worth 4 dot exercise (src/client/worth4dot).
+// Shares the configure, overlay and calibration styles in visionblocks.scss.
+
+.vb-play.w4-play {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	grid-template-areas:
+		"bar"
+		"stage"
+		"touch";
+}
+
+.w4-bar {
+	grid-area: bar;
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	gap: 0.5rem;
+
+	strong {
+		display: block;
+		font-size: 1.75rem;
+		line-height: 1.2;
+		font-variant-numeric: tabular-nums;
+	}
+
+	> :last-child {
+		text-align: right;
+	}
+}
+
+.w4-bar-buttons {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.w4-stage {
+	grid-area: stage;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+
+	canvas {
+		display: block;
+	}
+}
+
+.w4-touch {
+	grid-area: touch;
+	display: none;
+	justify-content: space-between;
+
+	button {
+		width: 5rem;
+		height: 4rem;
+		font-size: 1.75rem;
+	}
+
+	@media (pointer: coarse) {
+		display: flex;
+	}
+}

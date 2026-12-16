@@ -436,6 +436,16 @@ html.vb-playing body {
 	}
 }
 
+// The instructions stay white on black whatever is being calibrated, rather than using the colours under test.
+.vb-play .vb-cal-panel {
+	--vb-c: #ffffff;
+	--vb-d: #000000;
+	color: var(--vb-c);
+	background: var(--vb-d);
+	padding: 0.75rem;
+	border-radius: 6px;
+}
+
 .vb-cal-panel {
 	grid-area: panel;
 	display: flex;
@@ -498,6 +508,15 @@ html.vb-playing body {
 		height: 2rem;
 		accent-color: var(--vb-c);
 		touch-action: pan-x;
+	}
+}
+
+.vb-cal-sliders {
+	display: grid;
+	gap: 0.75rem;
+
+	@media (max-width: 700px) {
+		gap: 0.25rem;
 	}
 }
 

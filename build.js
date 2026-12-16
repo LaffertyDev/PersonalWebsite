@@ -34,7 +34,7 @@ class BuildSystem {
 		const extension = "hbs";
 		const outDirectory = "www";
 		const viewDir = "src/client/views";
-		const views = ["index", "components", "404", "worldbuilder", "medievaldemo", "timedistance", "bladesclock", "visionblocks", "visionreader"];
+		const views = ["index", "components", "404", "worldbuilder", "medievaldemo", "timedistance", "bladesclock", "visionblocks", "visionreader", "worth4dot"];
 		const partials = ["footer", "header", "vision-colors", "vision-calibration"];
 
 		for(const partial of partials) {

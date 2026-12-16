@@ -1,8 +1,9 @@
-import { CalibrationTarget } from "../vision-common/calibration";
-import { IColorSettings, parseHex, toHex } from "../vision-common/color";
+import { CalibrationTarget, ICalibrationSlider, ICalibrationStep } from "../vision-common/calibration";
+import { combinedColor } from "../vision-common/color";
 import { createColorPanel } from "../vision-common/colorPanel";
 import { el } from "../vision-common/dom";
 import { formatDuration, Stopwatch } from "../vision-common/timer";
+import { brightnessOf, followNormalText, greenWords, blueIn, withBlue, withBrightness } from "./balance";
 import { loadIndex, loadPaper } from "./library";
 import { DEFAULT_SETTINGS, IReaderSettings, loadOwnText, loadSettings, OWN_TEXT, sanitizeSettings, saveOwnText, saveSettings } from "./settings";
 import { renderText } from "./words";
@@ -50,6 +51,7 @@ const colorPanel = createColorPanel({
 	colors: () => settings,
 	defaults: DEFAULT_SETTINGS,
 	drawPattern: drawCalibrationPattern,
+	extraSteps: [matchStep()],
 	form,
 	names: {
 		colorA: { full: "the first eye's words", short: "Color A words" },
@@ -65,17 +67,6 @@ function field(name: string): HTMLInputElement | HTMLSelectElement {
 
 // ---------- Configure screen ----------
 
-// Colours A and B combined: each lens then shows normal words in the same colour as that eye's own words.
-function combinedColor(colors: IColorSettings): number[] {
-	const b = parseHex(colors.colorB);
-	return parseHex(colors.colorA).map((channel, i) => Math.max(channel, b[i]));
-}
-
-function normalTextLevel(colors: IColorSettings): number {
-	const peak = Math.max(1, ...combinedColor(colors));
-	return Math.round(Math.max(...parseHex(colors.colorC)) / peak * 100);
-}
-
 function writeForm(values: IReaderSettings): void {
 	for (const name of NUMBER_FIELDS) {
 		field(name).value = String(values[name]);
@@ -85,7 +76,7 @@ function writeForm(values: IReaderSettings): void {
 }
 
 function readForm(): IReaderSettings {
-	const raw: Record<string, unknown> = { ...colorPanel.read(), bold: (field("bold") as HTMLInputElement).checked, font: field("font").value, source: settings.source };
+	const raw: Record<string, unknown> = { ...colorPanel.read(), bold: (field("bold") as HTMLInputElement).checked, font: field("font").value, normalLevel: settings.normalLevel, source: settings.source };
 	for (const name of NUMBER_FIELDS) {
 		// A half-typed number shouldn't wipe the saved value.
 		raw[name] = field(name).value === "" ? settings[name] : field(name).value;
@@ -94,16 +85,13 @@ function readForm(): IReaderSettings {
 }
 
 function applySettings(next: IReaderSettings): void {
-	settings = next;
+	settings = followNormalText(settings, next);
 	saveSettings(settings);
 	colorPanel.show(settings);
 	root.style.setProperty("--vr-size", `${settings.fontSize}px`);
 	root.style.setProperty("--vr-line", String(settings.lineHeight));
 	root.style.setProperty("--vr-font", settings.font === "sans" ? "Arial, Helvetica, sans-serif" : "Georgia, 'Times New Roman', serif");
 	root.style.setProperty("--vr-weight", settings.bold ? "bold" : "normal");
-	const level = normalTextLevel(settings);
-	field("normalLevel").value = String(level);
-	el("vr-normal-out").textContent = `${level}%`;
 	el("vr-share-out").textContent = `${settings.coloredShare}%`;
 	renderPreview();
 }
@@ -115,12 +103,52 @@ function renderPreview(): void {
 
 // All the words in the colour being hidden, at no less than headline size so any leak is easy to spot.
 function drawCalibrationPattern(stage: HTMLElement, target: CalibrationTarget): void {
-	if (!calibrationText.isConnected) {
-		stage.append(calibrationText);
-		calibrationText.textContent = SAMPLE_TEXT.replace(/\s+/g, " ");
-	}
+	stage.replaceChildren(calibrationText);
+	calibrationText.textContent = SAMPLE_TEXT.replace(/\s+/g, " ");
 	calibrationText.classList.toggle("vr-a", target === "colorA");
 	calibrationText.classList.toggle("vr-b", target === "colorB");
+}
+
+// Mixed text as it'll be read, for comparing the three kinds of word side by side.
+function drawMatchPattern(stage: HTMLElement): void {
+	stage.replaceChildren(calibrationText);
+	calibrationText.classList.remove("vr-a", "vr-b");
+	renderText(calibrationText, SAMPLE_TEXT, 67, PREVIEW_SEED);
+}
+
+// Lenses rarely pass the same amount of light, so once each colour is hidden from the wrong eye, even them out.
+function matchStep(): ICalibrationStep {
+	const percentSlider = (label: string, min: number, value: () => number, set: (value: number) => void): ICalibrationSlider =>
+		({ label, max: 100, min, set, text: () => `${value()}%`, value });
+	const blue = percentSlider("Blue added to green words", 0, () => {
+		const green = greenWords(settings);
+		return green ? blueIn(settings[green]) : 0;
+	}, (value) => {
+		const green = greenWords(settings);
+		if (green) {
+			applySettings({ ...settings, [green]: withBlue(settings[green], value) });
+		}
+	});
+
+	return {
+		drawPattern: drawMatchPattern,
+		instructions: [
+			"Open <strong>both eyes</strong> and compare the words.",
+			"Leave the dimmest words alone and turn the brighter ones down until they match. Normal text follows along.",
+			"If it's all too dark now, raise <em>Blue added to green words</em>. Some green lenses let blue through.",
+			"If you added blue, close the eye behind the <strong>green</strong> lens. If you can see the green words, turn the blue back down.",
+		],
+		sliders: [
+			percentSlider("Color A words", 10, () => brightnessOf(settings.colorA),
+				(value) => applySettings({ ...settings, colorA: withBrightness(settings.colorA, value) })),
+			percentSlider("Color B words", 10, () => brightnessOf(settings.colorB),
+				(value) => applySettings({ ...settings, colorB: withBrightness(settings.colorB, value) })),
+			percentSlider("Normal text", 10, () => settings.normalLevel,
+				(value) => applySettings({ ...settings, colorC: combinedColor(settings, value), normalLevel: value })),
+			{ ...blue, isDisabled: () => greenWords(settings) === null },
+		],
+		title: "match the brightness",
+	};
 }
 
 async function chooseSource(source: string): Promise<void> {
@@ -224,10 +252,7 @@ function pauseIfReading(): void {
 
 function wire(): void {
 	form.addEventListener("input", (event) => {
-		if (event.target === field("normalLevel")) {
-			const level = Number(field("normalLevel").value) / 100;
-			applySettings({ ...readForm(), colorC: toHex(combinedColor(settings).map((channel) => channel * level)) });
-		} else if (event.target !== sourceSelect && event.target !== textBox) {
+		if (event.target !== sourceSelect && event.target !== textBox) {
 			applySettings(readForm());
 		}
 	});

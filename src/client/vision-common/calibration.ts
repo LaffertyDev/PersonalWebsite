@@ -1,11 +1,12 @@
-// Calibration: tune the colours to a particular pair of glasses, one lens at a time.
+// Calibration: tune the colours to a particular pair of glasses on a screen showing nothing else.
 //
-// For each of Color A and Color B the user looks through the lens that should hide it and
+// First, for each of Color A and Color B the user looks through the lens that should hide it and
 //  1. dims the colour until the leak through that lens drops below what they can see, then
 //  2. if a faint shape remains, raises the background in the channel that lens passes, so the leaked light
 //     matches the background and has no edge to see.
+// An activity can add steps of its own after those.
 
-import { IColorSettings, parseHex, Rgb, toHex } from "./color";
+import { hueOf, IColorSettings, parseHex, toHex } from "./color";
 import { el } from "./dom";
 
 export type CalibrationTarget = "colorA" | "colorB";
@@ -25,14 +26,32 @@ export interface ICalibrationHost {
 	defaults: IColorSettings;
 	// Fills the stage with a test pattern in the target colour. Called again on every change and resize.
 	drawPattern: (stage: HTMLElement, target: CalibrationTarget) => void;
+	extraSteps?: readonly ICalibrationStep[];
 	names: Record<CalibrationTarget, ITargetNames>;
 	// What the pattern is made of, e.g. "squares" or "words".
 	patternNoun: string;
 }
 
-type Lens = "red" | "green";
+export interface ICalibrationSlider {
+	isDisabled?: () => boolean;
+	label: string;
+	max: number;
+	min: number;
+	set: (value: number) => void;
+	// The readout beside the slider.
+	text: () => string;
+	value: () => number;
+}
 
-const STEPS: readonly CalibrationTarget[] = ["colorA", "colorB"];
+export interface ICalibrationStep {
+	drawPattern: (stage: HTMLElement) => void;
+	// Trusted HTML, one entry per numbered instruction.
+	instructions: string[];
+	sliders: ICalibrationSlider[];
+	title: string;
+}
+
+type Lens = "red" | "green";
 
 // A green lens blocks red light and vice versa, so a mostly-red colour is the green lens's job to hide.
 function blockingLens(hex: string): Lens {
@@ -45,96 +64,121 @@ function maskChannel(lens: Lens): 0 | 1 {
 	return lens === "green" ? 1 : 0;
 }
 
-// The colour's hue with its brightest channel at 1, so a brightness slider keeps the hue.
-function hueOf(hex: string, fallback: string): Rgb {
-	let rgb = parseHex(hex);
-	if (Math.max(...rgb) === 0) {
-		rgb = parseHex(fallback);
-	}
-	const peak = Math.max(...rgb);
-	return rgb.map((c) => c / peak) as Rgb;
+// The step that hides one colour from the lens that should block it.
+function hideStep(host: ICalibrationHost, target: CalibrationTarget): ICalibrationStep {
+	const { full, short } = host.names[target];
+	const noun = host.patternNoun;
+	// Remembered so that dimming a colour to black can't lose its hue or flip which lens it belongs to.
+	const hue = hueOf(host.colors()[target], host.defaults[target]);
+	const blocking = blockingLens(toHex(hue.map((c) => c * 255)));
+	const seeing: Lens = blocking === "green" ? "red" : "green";
+	const channel = maskChannel(blocking);
+	const level = () => Math.max(...parseHex(host.colors()[target]));
+
+	return {
+		drawPattern: (stage) => host.drawPattern(stage, target),
+		instructions: [
+			`Cover or close the eye behind the <strong>${seeing}</strong> lens, so you only look through the <strong>${blocking}</strong> lens.`,
+			`Lower <em>${short} brightness</em> until the ${noun} disappear.`,
+			`If a faint shape is still there, raise <em>Background ${blocking}</em> until the ${noun} blend into the background.`,
+			`Open both eyes: the ${seeing}-lens eye should still see the ${noun} clearly. If they're too faint, raise the brightness and use more background instead.`,
+		],
+		sliders: [
+			{
+				label: `${short} brightness`,
+				max: 255,
+				min: 0,
+				set: (value) => host.apply({ ...host.colors(), [target]: toHex(hue.map((c) => c * value)) }),
+				text: () => `${Math.round(level() / 2.55)}% (${host.colors()[target]})`,
+				value: level,
+			},
+			{
+				label: `Background ${blocking}`,
+				max: 160,
+				min: 0,
+				set: (value) => {
+					const background = parseHex(host.colors().colorD);
+					background[channel] = value;
+					host.apply({ ...host.colors(), colorD: toHex(background) });
+				},
+				text: () => `${parseHex(host.colors().colorD)[channel]} (${host.colors().colorD})`,
+				value: () => parseHex(host.colors().colorD)[channel],
+			},
+		],
+		title: `hide ${full} (${target === "colorA" ? "Color A" : "Color B"}) from the ${blocking} lens`,
+	};
 }
 
 export function createCalibration(host: ICalibrationHost): { open: () => void } {
-	const overlay = el<HTMLElement>("vb-cal");
-	const stage = el<HTMLElement>("vb-cal-stage");
-	const stepOut = el<HTMLElement>("vb-cal-step");
-	const instructions = el<HTMLElement>("vb-cal-instructions");
-	const brightness = el<HTMLInputElement>("vb-cal-bright");
-	const brightnessLabel = el<HTMLElement>("vb-cal-bright-label");
-	const brightnessOut = el<HTMLOutputElement>("vb-cal-bright-out");
-	const background = el<HTMLInputElement>("vb-cal-bg");
-	const backgroundLabel = el<HTMLElement>("vb-cal-bg-label");
-	const backgroundOut = el<HTMLOutputElement>("vb-cal-bg-out");
+	const overlay = el("vb-cal");
+	const stage = el("vb-cal-stage");
+	const title = el("vb-cal-step");
+	const instructions = el("vb-cal-instructions");
+	const sliderBox = el("vb-cal-sliders");
 	const backButton = el<HTMLButtonElement>("vb-cal-back");
 	const nextButton = el<HTMLButtonElement>("vb-cal-next");
 
-	let step = 0;
+	const stepCount = 2 + (host.extraSteps?.length ?? 0);
+	let index = 0;
+	let step: ICalibrationStep | null = null;
 	let snapshot: IColorSettings = host.colors();
-	const hues: Record<CalibrationTarget, Rgb> = { colorA: [1, 0, 0], colorB: [0, 1, 0] };
-
-	function target(): CalibrationTarget {
-		return STEPS[step];
-	}
-
-	// Judged from the hue, so dimming a colour to black can't flip which lens it belongs to.
-	function lens(): Lens {
-		return blockingLens(toHex(hues[target()].map((c) => c * 255)));
-	}
 
 	function draw(): void {
-		if (overlay.hidden) {
+		if (!overlay.hidden) {
+			step?.drawPattern(stage);
+		}
+	}
+
+	function buildSlider(slider: ICalibrationSlider): { refresh: () => void; row: HTMLElement } {
+		const row = document.createElement("label");
+		row.className = "vb-slider";
+		const name = document.createElement("span");
+		name.textContent = slider.label;
+		const range = document.createElement("input");
+		range.type = "range";
+		range.min = String(slider.min);
+		range.max = String(slider.max);
+		const readout = document.createElement("output");
+		row.append(name, range, readout);
+
+		const refresh = () => {
+			range.disabled = slider.isDisabled?.() ?? false;
+			range.value = String(slider.value());
+			readout.textContent = slider.text();
+		};
+		range.addEventListener("input", () => {
+			slider.set(Number(range.value));
+			// One slider can affect another's value, so update them all.
+			refreshAll();
+			draw();
+		});
+		return { refresh, row };
+	}
+
+	let refreshers: (() => void)[] = [];
+	function refreshAll(): void {
+		refreshers.forEach((refresh) => refresh());
+	}
+
+	function showStep(next: number): void {
+		index = next;
+		// Built on arrival, because an earlier step may have changed the colours.
+		step = index === 0 ? hideStep(host, "colorA")
+			: index === 1 ? hideStep(host, "colorB")
+				: host.extraSteps?.[index - 2] ?? null;
+		if (!step) {
 			return;
 		}
 
-		host.drawPattern(stage, target());
-	}
+		title.textContent = `Step ${index + 1} of ${stepCount}: ${step.title}`;
+		instructions.innerHTML = step.instructions.map((line) => `<li>${line}</li>`).join("");
+		const sliders = step.sliders.map(buildSlider);
+		sliderBox.replaceChildren(...sliders.map(({ row }) => row));
+		refreshers = sliders.map(({ refresh }) => refresh);
+		refreshAll();
 
-	function showStep(): void {
-		const s = host.colors();
-		const t = target();
-		const blocking = lens();
-		const seeing: Lens = blocking === "green" ? "red" : "green";
-		const channel = maskChannel(blocking);
-
-		stepOut.textContent = `Step ${step + 1} of ${STEPS.length}: hide ${host.names[t].full} (${t === "colorA" ? "Color A" : "Color B"}) from the ${blocking} lens`;
-		instructions.innerHTML = [
-			`Cover or close the eye behind the <strong>${seeing}</strong> lens, so you only look through the <strong>${blocking}</strong> lens.`,
-			`Lower <em>${host.names[t].short} brightness</em> until the ${host.patternNoun} disappear.`,
-			`If a faint shape is still there, raise <em>Background ${blocking}</em> until the ${host.patternNoun} blend into the background.`,
-			`Open both eyes: the ${seeing}-lens eye should still see the ${host.patternNoun} clearly. If they're too faint, raise the brightness and use more background instead.`,
-		].map((line) => `<li>${line}</li>`).join("");
-
-		brightnessLabel.textContent = `${host.names[t].short} brightness`;
-		brightness.value = String(Math.max(...parseHex(s[t])));
-		backgroundLabel.textContent = `Background ${blocking}`;
-		background.value = String(parseHex(s.colorD)[channel]);
-		updateOutputs();
-
-		backButton.disabled = step === 0;
-		nextButton.textContent = step === STEPS.length - 1 ? "Done" : "Next";
-		draw();
-	}
-
-	function updateOutputs(): void {
-		const s = host.colors();
-		brightnessOut.textContent = `${Math.round(Number(brightness.value) / 2.55)}% (${s[target()]})`;
-		backgroundOut.textContent = `${background.value} (${s.colorD})`;
-	}
-
-	function onSlider(): void {
-		const s = host.colors();
-		const t = target();
-		const level = Number(brightness.value);
-		const backgroundRgb = parseHex(s.colorD);
-		backgroundRgb[maskChannel(lens())] = Number(background.value);
-
-		host.apply({
-			...s,
-			[t]: toHex(hues[t].map((c) => c * level)),
-			colorD: toHex(backgroundRgb),
-		});
-		updateOutputs();
+		backButton.disabled = index === 0;
+		nextButton.textContent = index === stepCount - 1 ? "Done" : "Next";
 		draw();
 	}
 
@@ -146,21 +190,15 @@ export function createCalibration(host: ICalibrationHost): { open: () => void } 
 		host.close();
 	}
 
-	brightness.addEventListener("input", onSlider);
-	background.addEventListener("input", onSlider);
-	backButton.addEventListener("click", () => {
-		step = Math.max(0, step - 1);
-		showStep();
-	});
+	backButton.addEventListener("click", () => showStep(Math.max(0, index - 1)));
 	nextButton.addEventListener("click", () => {
-		if (step === STEPS.length - 1) {
+		if (index === stepCount - 1) {
 			close(true);
 		} else {
-			step++;
-			showStep();
+			showStep(index + 1);
 		}
 	});
-	el<HTMLButtonElement>("vb-cal-cancel").addEventListener("click", () => close(false));
+	el("vb-cal-cancel").addEventListener("click", () => close(false));
 	window.addEventListener("keydown", (event) => {
 		if (!overlay.hidden && event.key === "Escape") {
 			close(true);
@@ -171,11 +209,8 @@ export function createCalibration(host: ICalibrationHost): { open: () => void } 
 	return {
 		open: () => {
 			snapshot = host.colors();
-			hues.colorA = hueOf(snapshot.colorA, host.defaults.colorA);
-			hues.colorB = hueOf(snapshot.colorB, host.defaults.colorB);
-			step = 0;
 			overlay.hidden = false;
-			showStep();
+			showStep(0);
 			overlay.focus();
 		},
 	};
