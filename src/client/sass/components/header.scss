@@ -39,4 +39,9 @@ nav {
     // I can't change the header's padding because I want all headers to have an internal padding
     // I still want spacing between the logo and the nav elements, though
     margin: 0.5rem 0.5rem 0.5rem 0rem;
+
+    // Use the header's text colour in every state, instead of the browser's blue/purple link colours.
+    a {
+        color: inherit;
+    }
 }
