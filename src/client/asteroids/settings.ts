@@ -2,7 +2,7 @@
 //
 // Colour roles:
 //   A and B = the asteroids, half each, so each eye sees only its own half
-//   C = the ship, shots and text, seen by both eyes
+//   C = the ship and shots, seen by both eyes
 //   D = background
 
 import { IColorSettings, sanitizeColors } from "../vision-common/color";

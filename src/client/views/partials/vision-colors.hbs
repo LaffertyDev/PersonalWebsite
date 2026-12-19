@@ -10,11 +10,13 @@
 		<label for="vb-colorB"><strong>Color B</strong>: {{nameB}}</label>
 		<input type="text" class="vb-hex" data-hex-for="colorB" aria-label="Color B value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
 	</div>
+	{{#unless noColorC}}
 	<div class="vb-color-row">
 		<input type="color" name="colorC" id="vb-colorC" />
 		<label for="vb-colorC"><strong>Color C</strong>: {{nameC}}</label>
 		<input type="text" class="vb-hex" data-hex-for="colorC" aria-label="Color C value (hex or R, G, B)" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="24" />
 	</div>
+	{{/unless}}
 	<div class="vb-color-row">
 		<input type="color" name="colorD" id="vb-colorD" />
 		<label for="vb-colorD"><strong>Color D</strong>: background</label>

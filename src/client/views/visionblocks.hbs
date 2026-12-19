@@ -9,7 +9,7 @@
 			</p>
 			<div class="vb-config">
 				<form id="vb-config-form" class="vb-config-form" autocomplete="off">
-					{{> vision-colors nameA="falling piece" nameB="landed blocks" nameC="gridlines and text"}}
+					{{> vision-colors nameA="falling piece" nameB="landed blocks" nameC="gridlines"}}
 					<fieldset>
 						<legend>Board</legend>
 						<label class="vb-number-row">
@@ -77,7 +77,7 @@
 	</section>
 
 	<div id="vb-play" class="vb-play" tabindex="-1" hidden>
-		<div class="vb-hud">
+		<div class="vb-hud vb-ui-panel">
 			<dl class="vb-stats">
 				<div class="vb-time"><dt>Time</dt><dd id="vb-time">0:00</dd></div>
 				<div><dt>Score</dt><dd id="vb-score">0</dd></div>
@@ -88,9 +88,9 @@
 			<div class="vb-hud-buttons">
 				<button type="button" id="vb-btn-pause">Pause</button>
 				<button type="button" id="vb-btn-restart">Restart</button>
-				<button type="button" id="vb-btn-menu">Configure</button>
+				<button type="button" id="vb-btn-menu">Exit</button>
 			</div>
-			<p class="vb-keys">Arrows/ASD move, W/Up rotate, Shift hard drop, Space pause, Esc configure</p>
+			<p class="vb-keys">Arrows/ASD move, W/Up rotate, Shift hard drop, Space pause, Esc exit</p>
 		</div>
 		<div id="vb-board-wrap" class="vb-board-wrap">
 			<canvas id="vb-board"></canvas>

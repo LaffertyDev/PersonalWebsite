@@ -2,7 +2,7 @@
 //
 // Colour roles:
 //   A = left, right and bottom dots, B = top and bottom dots
-//   C = on-screen numbers and text, D = background
+//   C = unused (hidden from the form), D = background
 
 import { IColorSettings, sanitizeColors } from "../vision-common/color";
 import { clampInt, IRange } from "../vision-common/numbers";

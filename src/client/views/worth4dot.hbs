@@ -8,7 +8,7 @@
 			</p>
 			<div class="vb-config">
 				<form id="w4-form" class="vb-config-form" autocomplete="off">
-					{{> vision-colors nameA="left, right, bottom" nameB="top, bottom" nameC="numbers and text"}}
+					{{> vision-colors nameA="left, right, bottom" nameB="top, bottom" noColorC=true}}
 					<fieldset>
 						<legend>Dots</legend>
 						<label class="vb-number-row">
@@ -50,11 +50,11 @@
 	</section>
 
 	<div id="w4-play" class="vb-play w4-play" tabindex="-1" hidden>
-		<div class="w4-bar">
+		<div class="w4-bar vb-ui-panel">
 			<span>Color A <strong id="w4-offset-a">0</strong></span>
 			<span class="w4-bar-buttons">
 				<button type="button" id="w4-center">Center</button>
-				<button type="button" id="w4-configure">Configure</button>
+				<button type="button" id="w4-configure">Exit</button>
 			</span>
 			<span>Color B <strong id="w4-offset-b">0</strong></span>
 		</div>

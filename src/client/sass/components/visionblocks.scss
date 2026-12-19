@@ -6,6 +6,16 @@
 	--vb-b: #00ff00;
 	--vb-c: #505050;
 	--vb-d: #000000;
+	// Menus, buttons and on-screen text: fixed, so they stay legible whatever colours are being tested.
+	--vb-ui: #ffffff;
+	--vb-ui-bg: #000000;
+}
+
+.vb-ui-panel {
+	color: var(--vb-ui);
+	background: var(--vb-ui-bg);
+	border-radius: 6px;
+	padding: 0.5rem 0.75rem;
 }
 
 html.vb-playing,
@@ -141,7 +151,7 @@ html.vb-playing body {
 	height: 100vh;
 	height: 100dvh;
 	background: var(--vb-d);
-	color: var(--vb-c);
+	color: var(--vb-ui);
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
 	grid-template-rows: minmax(0, 1fr) auto;
@@ -162,9 +172,9 @@ html.vb-playing body {
 
 	button {
 		font: inherit;
-		color: var(--vb-c);
-		background: var(--vb-d);
-		border: 2px solid var(--vb-c);
+		color: var(--vb-ui);
+		background: var(--vb-ui-bg);
+		border: 2px solid var(--vb-ui);
 		border-radius: 6px;
 		padding: 0.4rem 0.8rem;
 		touch-action: manipulation;
@@ -231,7 +241,7 @@ html.vb-playing body {
 		font-size: 2rem;
 		font-weight: bold;
 		padding: 0.5rem 1rem;
-		background: var(--vb-d);
+		background: var(--vb-ui-bg);
 	}
 }
 
@@ -345,8 +355,8 @@ html.vb-playing body {
 		line-height: 1;
 
 		&.vb-down {
-			background: var(--vb-c);
-			color: var(--vb-d);
+			background: var(--vb-ui);
+			color: var(--vb-ui-bg);
 		}
 	}
 }
@@ -436,12 +446,9 @@ html.vb-playing body {
 	}
 }
 
-// The instructions stay white on black whatever is being calibrated, rather than using the colours under test.
 .vb-play .vb-cal-panel {
-	--vb-c: #ffffff;
-	--vb-d: #000000;
-	color: var(--vb-c);
-	background: var(--vb-d);
+	color: var(--vb-ui);
+	background: var(--vb-ui-bg);
 	padding: 0.75rem;
 	border-radius: 6px;
 }
@@ -506,7 +513,7 @@ html.vb-playing body {
 		margin: 0.25rem 0;
 		padding: 0;
 		height: 2rem;
-		accent-color: var(--vb-c);
+		accent-color: var(--vb-ui);
 		touch-action: pan-x;
 	}
 }

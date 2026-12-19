@@ -3,7 +3,7 @@
 // Colour roles:
 //   A = the falling piece (seen by one eye)
 //   B = blocks that have landed (seen by the other eye)
-//   C = gridlines and on-screen text (pick something both eyes can see)
+//   C = gridlines (pick something both eyes can see)
 //   D = background
 
 import { IColorSettings, sanitizeColors } from "../vision-common/color";

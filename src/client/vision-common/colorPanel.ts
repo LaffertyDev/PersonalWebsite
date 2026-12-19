@@ -39,14 +39,15 @@ export function createColorPanel(host: IColorPanelHost): IColorPanel {
 		return host.form.querySelector(`[data-hex-for="${name}"]`) as HTMLInputElement;
 	}
 
+	// An activity can leave out a colour it doesn't use, which then keeps its saved value.
+	const fields = COLOR_FIELDS.filter((name) => host.form.elements.namedItem(name) !== null);
+
 	function read(): IColorSettings {
-		return {
-			colorA: picker("colorA").value,
-			colorB: picker("colorB").value,
-			colorC: picker("colorC").value,
-			colorD: picker("colorD").value,
-			nativePrimaries: native.checked,
-		};
+		const colors: IColorSettings = { ...host.colors(), nativePrimaries: native.checked };
+		for (const name of fields) {
+			colors[name] = picker(name).value;
+		}
+		return colors;
 	}
 
 	function show(colors: IColorSettings): IPalette {
@@ -57,7 +58,7 @@ export function createColorPanel(host: IColorPanelHost): IColorPanel {
 		host.root.style.setProperty("--vb-d", paint.colorD);
 
 		native.checked = colors.nativePrimaries;
-		for (const name of COLOR_FIELDS) {
+		for (const name of fields) {
 			picker(name).value = colors[name];
 			const text = hexField(name);
 			// Leave the box alone while someone is typing in it.
@@ -69,7 +70,7 @@ export function createColorPanel(host: IColorPanelHost): IColorPanel {
 		return paint;
 	}
 
-	for (const name of COLOR_FIELDS) {
+	for (const name of fields) {
 		const text = hexField(name);
 		const commit = () => {
 			text.value = host.colors()[name];
