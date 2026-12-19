@@ -4,7 +4,8 @@ import { createColorPanel } from "../vision-common/colorPanel";
 import { el } from "../vision-common/dom";
 import { formatDuration } from "../vision-common/timer";
 import { Game } from "./game";
-import { Action, GamepadPoller, InputHub, KEY_BINDINGS } from "./input";
+import { GamepadPoller, InputHub, wireTouchButtons } from "../vision-common/input";
+import { Action, KEY_BINDINGS, readPad } from "./input";
 import { pieceCells } from "./pieces";
 import { BoardCanvas, boardPixelSize, fitCellSize, IBoardContents } from "./renderer";
 import { DEFAULT_SETTINGS, IVisionSettings, loadSettings, saveSettings, sanitizeSettings } from "./settings";
@@ -54,8 +55,8 @@ let lastHorizontal: "left" | "right" = "left";
 let hudKey = "";
 const repeatAt: Record<RepeatAction, number> = { left: 0, right: 0, softDrop: 0 };
 
-const input = new InputHub(handleAction);
-const gamepads = new GamepadPoller(input);
+const input = new InputHub<Action>(handleAction);
+const gamepads = new GamepadPoller(input, readPad);
 
 const calibrationCanvas = document.createElement("canvas");
 const calibrationBoard = new BoardCanvas(calibrationCanvas);
@@ -431,24 +432,7 @@ function wirePlayScreen(): void {
 		}
 	});
 
-	for (const button of touchPad.querySelectorAll<HTMLButtonElement>("[data-action]")) {
-		const action = button.dataset.action as Action;
-		const release = (event: PointerEvent) => {
-			button.classList.remove("vb-down");
-			input.release(action, `touch:${event.pointerId}`);
-		};
-
-		button.addEventListener("pointerdown", (event) => {
-			event.preventDefault();
-			button.setPointerCapture(event.pointerId);
-			button.classList.add("vb-down");
-			input.press(action, `touch:${event.pointerId}`);
-		});
-		button.addEventListener("pointerup", release);
-		button.addEventListener("pointercancel", release);
-		button.addEventListener("lostpointercapture", release);
-		button.addEventListener("contextmenu", (event) => event.preventDefault());
-	}
+	wireTouchButtons(touchPad, input);
 
 	window.addEventListener("blur", pauseIfPlaying);
 	document.addEventListener("visibilitychange", () => {

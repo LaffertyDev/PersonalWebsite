@@ -1,0 +1,104 @@
+<div id="vb-root" class="vb-root">
+	<section>
+		<header>Vision Asteroids: Configure</header>
+		<div class="laff-section-copy">
+			<p>
+				Asteroids for red/green glasses vision therapy. Half the asteroids are drawn so only one eye can see them, and
+				the other half so only the other eye can. Your ship and shots are seen by both eyes.
+			</p>
+			<div class="vb-config">
+				<form id="as-form" class="vb-config-form" autocomplete="off">
+					{{> vision-colors nameA="one eye's asteroids" nameB="the other eye's asteroids" nameC="ship, shots and text"}}
+					<fieldset>
+						<legend>Game</legend>
+						<label class="vb-number-row">
+							<span>Lives (0 is unlimited)</span>
+							<input type="number" name="lives" min="0" max="99" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Asteroid speed (%)</span>
+							<input type="number" name="asteroidSpeed" min="25" max="300" step="5" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>New asteroid every (seconds)</span>
+							<input type="number" name="spawnSeconds" min="1" max="30" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Most asteroids at once</span>
+							<input type="number" name="maxAsteroids" min="1" max="40" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Touch controls</span>
+							<select name="touchControls">
+								<option value="auto">Auto (phones and tablets)</option>
+								<option value="on">Always show</option>
+								<option value="off">Never show</option>
+							</select>
+						</label>
+					</fieldset>
+					<div class="vb-actions">
+						<button type="submit" class="vb-start">Start</button>
+						<button type="button" id="vb-reset" class="laff-btn">Reset to defaults</button>
+					</div>
+					<details class="vb-help">
+						<summary>Controls</summary>
+						<ul>
+							<li>Left/Right or A/D: turn</li>
+							<li>Up or W: thrust</li>
+							<li>Down or S: brake</li>
+							<li>Space, Enter or J: fire (hold to keep firing)</li>
+							<li>P: pause. Escape: back to this screen</li>
+							<li>Controller: stick or d-pad to fly, right trigger thrust, A fire, B brake, Start pause</li>
+						</ul>
+						<p>Large asteroids break into two medium ones, and medium into two small. Bigger ones take more hits. Hitting one
+						costs a life and makes the ship blink, unhittable, for 3 seconds.</p>
+					</details>
+				</form>
+				<div class="vb-preview-column">
+					<div id="as-preview" class="vb-preview">
+						<canvas id="as-preview-canvas" aria-label="Example game using the chosen colours"></canvas>
+					</div>
+					<p class="vb-preview-note">Example game. The ship flies itself here.</p>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<div id="as-play" class="vb-play as-play" tabindex="-1" hidden>
+		<div class="as-bar">
+			<dl class="as-stats">
+				<div><dt>Score</dt><dd id="as-score">0</dd></div>
+				<div><dt>Lives</dt><dd id="as-lives">3</dd></div>
+				<div><dt>Time</dt><dd id="as-time">0:00</dd></div>
+			</dl>
+			<div class="as-bar-buttons">
+				<button type="button" id="as-btn-pause">Pause</button>
+				<button type="button" id="as-btn-restart">Restart</button>
+				<button type="button" id="as-btn-menu">Configure</button>
+			</div>
+		</div>
+		<div id="as-stage" class="as-stage">
+			<canvas id="as-canvas"></canvas>
+			<div id="as-status" class="vb-status" hidden>
+				<p id="as-status-text">Paused</p>
+				<p id="as-status-detail" class="vb-status-detail"></p>
+				<button type="button" id="as-status-btn">Resume</button>
+			</div>
+		</div>
+		<div id="as-touch" class="as-touch" hidden>
+			<div class="as-touch-group">
+				<button type="button" data-action="left" aria-label="Turn left">&#x27F2;</button>
+				<button type="button" data-action="right" aria-label="Turn right">&#x27F3;</button>
+			</div>
+			<div class="as-touch-group">
+				<button type="button" data-action="brake" aria-label="Brake">&#x25A0;</button>
+				<button type="button" data-action="thrust" aria-label="Thrust">&#x25B2;</button>
+				<button type="button" data-action="fire" class="as-fire" aria-label="Fire">&#x25CF;</button>
+			</div>
+		</div>
+	</div>
+
+	{{> vision-calibration}}
+</div>
+
+<script type="module" src="/dist/asteroids.bundle.js"></script>
