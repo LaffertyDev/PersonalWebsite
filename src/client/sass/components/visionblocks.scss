@@ -518,6 +518,44 @@ html.vb-playing body {
 	}
 }
 
+// Calibration sliders: - on the left, the name and value centred, + on the right, and the slider underneath.
+.vb-slider.vb-cal-slider {
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-areas:
+		"lower name raise"
+		"range range range";
+	align-items: center;
+
+	.vb-cal-slider-name {
+		grid-area: name;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+	}
+
+	output {
+		grid-area: auto;
+	}
+
+	.vb-cal-step-btn {
+		width: 2.75rem;
+		height: 2.75rem;
+		padding: 0;
+		font-size: 1.5rem;
+		line-height: 1;
+		touch-action: none;
+	}
+
+	.vb-cal-step-btn:first-child {
+		grid-area: lower;
+	}
+
+	.vb-cal-step-btn:nth-child(3) {
+		grid-area: raise;
+	}
+}
+
 .vb-cal-sliders {
 	display: grid;
 	gap: 0.75rem;

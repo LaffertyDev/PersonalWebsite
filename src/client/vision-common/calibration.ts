@@ -51,6 +51,10 @@ export interface ICalibrationStep {
 	title: string;
 }
 
+// Holding - or + waits, then steps repeatedly.
+const STEP_REPEAT_DELAY_MS = 400;
+const STEP_REPEAT_MS = 60;
+
 type Lens = "red" | "green";
 
 // A green lens blocks red light and vice versa, so a mostly-red colour is the green lens's job to hide.
@@ -129,21 +133,78 @@ export function createCalibration(host: ICalibrationHost): { open: () => void } 
 		}
 	}
 
+	// Moves the slider one notch. Some values round, so it keeps going until the value actually changes.
+	function nudge(slider: ICalibrationSlider, direction: 1 | -1): void {
+		const start = slider.value();
+		for (let target = start + direction; target >= slider.min && target <= slider.max; target += direction) {
+			slider.set(target);
+			if (slider.value() !== start) {
+				break;
+			}
+		}
+		refreshAll();
+		draw();
+	}
+
+	// A - or + button. Holding it down keeps stepping, like a held key.
+	function stepButton(slider: ICalibrationSlider, direction: 1 | -1): HTMLButtonElement {
+		const button = document.createElement("button");
+		button.type = "button";
+		button.className = "vb-cal-step-btn";
+		button.textContent = direction > 0 ? "+" : "−";
+		button.setAttribute("aria-label", `${direction > 0 ? "Raise" : "Lower"} ${slider.label}`);
+
+		let timer = 0;
+		const stop = () => window.clearTimeout(timer);
+		const repeat = () => {
+			nudge(slider, direction);
+			timer = window.setTimeout(repeat, STEP_REPEAT_MS);
+		};
+		button.addEventListener("pointerdown", (event) => {
+			event.preventDefault();
+			button.setPointerCapture(event.pointerId);
+			stop();
+			nudge(slider, direction);
+			timer = window.setTimeout(repeat, STEP_REPEAT_DELAY_MS);
+		});
+		button.addEventListener("pointerup", stop);
+		button.addEventListener("pointercancel", stop);
+		button.addEventListener("lostpointercapture", stop);
+		button.addEventListener("contextmenu", (event) => event.preventDefault());
+		// Keyboard presses arrive as clicks with no pointer behind them.
+		button.addEventListener("click", (event) => {
+			if (event.detail === 0) {
+				nudge(slider, direction);
+			}
+		});
+		return button;
+	}
+
 	function buildSlider(slider: ICalibrationSlider): { refresh: () => void; row: HTMLElement } {
-		const row = document.createElement("label");
-		row.className = "vb-slider";
+		const row = document.createElement("div");
+		row.className = "vb-slider vb-cal-slider";
+		const heading = document.createElement("div");
+		heading.className = "vb-cal-slider-name";
 		const name = document.createElement("span");
 		name.textContent = slider.label;
+		const readout = document.createElement("output");
+		heading.append(name, readout);
 		const range = document.createElement("input");
 		range.type = "range";
 		range.min = String(slider.min);
 		range.max = String(slider.max);
-		const readout = document.createElement("output");
-		row.append(name, range, readout);
+		range.setAttribute("aria-label", slider.label);
+		const lower = stepButton(slider, -1);
+		const raise = stepButton(slider, 1);
+		row.append(lower, heading, raise, range);
 
 		const refresh = () => {
-			range.disabled = slider.isDisabled?.() ?? false;
-			range.value = String(slider.value());
+			const disabled = slider.isDisabled?.() ?? false;
+			const value = slider.value();
+			range.disabled = disabled;
+			range.value = String(value);
+			lower.disabled = disabled || value <= slider.min;
+			raise.disabled = disabled || value >= slider.max;
 			readout.textContent = slider.text();
 		};
 		range.addEventListener("input", () => {
