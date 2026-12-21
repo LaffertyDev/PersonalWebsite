@@ -1,8 +1,8 @@
 // Configuration for the vision therapy block game, persisted in localStorage.
 //
 // Colour roles:
-//   A = the falling piece (seen by one eye)
-//   B = blocks that have landed (seen by the other eye)
+//   A = the falling piece, B = blocks that have landed. With rememberColors on, each piece is instead randomly
+//       A or B and keeps that colour after it lands.
 //   C = gridlines (pick something both eyes can see)
 //   D = background
 
@@ -16,6 +16,8 @@ export interface IVisionSettings extends IColorSettings {
 	cellSize: number;
 	columns: number;
 	gridWidth: number;
+	// Each piece is randomly A or B and keeps that colour when it lands, instead of landed blocks all being B.
+	rememberColors: boolean;
 	rows: number;
 	// Trade colours A and B back and forth during play, so each eye alternates between the two jobs.
 	swapColors: boolean;
@@ -34,6 +36,7 @@ export const DEFAULT_SETTINGS: Readonly<IVisionSettings> = {
 	columns: 10,
 	gridWidth: 2,
 	nativePrimaries: true,
+	rememberColors: false,
 	rows: 20,
 	swapColors: true,
 	swapMaxSeconds: 4,
@@ -60,6 +63,7 @@ export function sanitizeSettings(raw: Partial<Record<keyof IVisionSettings, unkn
 		cellSize: clampInt(raw.cellSize, LIMITS.cellSize, DEFAULT_SETTINGS.cellSize),
 		columns: clampInt(raw.columns, LIMITS.columns, DEFAULT_SETTINGS.columns),
 		gridWidth: clampInt(raw.gridWidth, LIMITS.gridWidth, DEFAULT_SETTINGS.gridWidth),
+		rememberColors: raw.rememberColors === true,
 		rows: clampInt(raw.rows, LIMITS.rows, DEFAULT_SETTINGS.rows),
 		swapColors: raw.swapColors === undefined ? DEFAULT_SETTINGS.swapColors : raw.swapColors === true,
 		swapMaxSeconds: Math.max(swapMin, swapMax),

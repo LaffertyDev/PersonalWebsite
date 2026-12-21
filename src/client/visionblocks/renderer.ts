@@ -1,9 +1,13 @@
 import { IPalette } from "../vision-common/color";
 import { Cell } from "./pieces";
 
+export type BlockColor = "colorA" | "colorB";
+
 export interface IBoardContents {
 	active: readonly Cell[];
-	isLocked: (x: number, y: number) => boolean;
+	activeColor: BlockColor;
+	// A landed block's colour, or null for an empty square.
+	colorAt: (x: number, y: number) => BlockColor | null;
 }
 
 export function boardPixelSize(columns: number, rows: number, cellSize: number, gridWidth: number): { height: number; width: number } {
@@ -20,7 +24,7 @@ export function fitCellSize(requested: number, columns: number, rows: number, gr
 	return Math.max(2, Math.min(requested, byWidth, byHeight));
 }
 
-// Draws a board of squares: gridlines in colour C, empty squares in D, falling piece in A, landed blocks in B.
+// Draws a board of squares: gridlines in colour C, empty squares in D, and each block in its own colour, A or B.
 export class BoardCanvas {
 	public readonly canvas: HTMLCanvasElement;
 	private cellSize = 1;
@@ -44,13 +48,14 @@ export class BoardCanvas {
 
 		for (let y = 0; y < this.rows; y++) {
 			for (let x = 0; x < this.columns; x++) {
-				this.fillCell(x, y, contents.isLocked(x, y) ? palette.colorB : palette.colorD);
+				const color = contents.colorAt(x, y);
+				this.fillCell(x, y, color ? palette[color] : palette.colorD);
 			}
 		}
 
 		for (const [x, y] of contents.active) {
 			if (y >= 0 && y < this.rows && x >= 0 && x < this.columns) {
-				this.fillCell(x, y, palette.colorA);
+				this.fillCell(x, y, palette[contents.activeColor]);
 			}
 		}
 	}

@@ -1,14 +1,24 @@
+import { BlockColor } from "./renderer";
 import { Cell, kickOffsets, PIECE_KINDS, pieceBoxSize, pieceCells, PieceKind, Rotation } from "./pieces";
 
 export type GameState = "playing" | "paused" | "over";
 
+// Normally the falling piece is colour A and landed blocks are B. When pieces remember their colour, each one is
+// randomly A or B instead, and keeps that colour after it lands.
+export interface IQueuedPiece {
+	color: BlockColor;
+	kind: PieceKind;
+}
+
 export interface IActivePiece {
+	color: BlockColor;
 	kind: PieceKind;
 	rotation: Rotation;
 	x: number;
 	y: number;
 }
 
+const CELL_COLORS: readonly (BlockColor | null)[] = [null, "colorA", "colorB"];
 const LOCK_DELAY_MS = 500;
 const MAX_LOCK_RESETS = 15;
 const LINES_PER_LEVEL = 10;
@@ -22,14 +32,14 @@ export function gravityInterval(level: number): number {
 
 export class Game {
 	public active: IActivePiece | null = null;
-	// One byte per cell, row-major: 0 = empty, 1 = landed block.
+	// One byte per cell, row-major: 0 = empty, otherwise a landed block in the colour CELL_COLORS gives.
 	public readonly board: Uint8Array;
 	public readonly columns: number;
 	public level = 1;
 	public lines = 0;
 	// Time spent actually playing: paused time and time after game over don't count.
 	public playedMs = 0;
-	public readonly queue: PieceKind[] = [];
+	public readonly queue: IQueuedPiece[] = [];
 	public readonly rows: number;
 	public score = 0;
 	public state: GameState = "playing";
@@ -39,10 +49,12 @@ export class Game {
 	private lockResets = 0;
 	private lowestY = 0;
 	private readonly random: () => number;
+	private readonly rememberColors: boolean;
 
-	public constructor(columns: number, rows: number, random: () => number = Math.random) {
+	public constructor(columns: number, rows: number, rememberColors = false, random: () => number = Math.random) {
 		this.columns = columns;
 		this.rows = rows;
+		this.rememberColors = rememberColors;
 		this.random = random;
 		this.board = new Uint8Array(columns * rows);
 		this.fillQueue();
@@ -51,6 +63,10 @@ export class Game {
 
 	public activeCells(): Cell[] {
 		return this.active ? this.cellsFor(this.active) : [];
+	}
+
+	public colorAt(x: number, y: number): BlockColor | null {
+		return CELL_COLORS[this.board[y * this.columns + x]];
 	}
 
 	public hardDrop(): void {
@@ -181,7 +197,8 @@ export class Game {
 					[this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]];
 				}
 			}
-			this.queue.push(this.bag.pop() as PieceKind);
+			const color = !this.rememberColors || this.random() < 0.5 ? "colorA" : "colorB";
+			this.queue.push({ color, kind: this.bag.pop() as PieceKind });
 		}
 	}
 
@@ -205,7 +222,7 @@ export class Game {
 			if (y < 0) {
 				aboveTop = true;
 			} else {
-				this.board[y * this.columns + x] = 1;
+				this.board[y * this.columns + x] = CELL_COLORS.indexOf(this.rememberColors ? this.active.color : "colorB");
 			}
 		}
 		this.active = null;
@@ -232,12 +249,13 @@ export class Game {
 	}
 
 	private spawn(): void {
-		const kind = this.queue.shift() as PieceKind;
+		const { color, kind } = this.queue.shift() as IQueuedPiece;
 		this.fillQueue();
 
 		const cells = pieceCells(kind, 0);
 		const topRow = Math.min(...cells.map(([, y]) => y));
 		const piece: IActivePiece = {
+			color,
 			kind,
 			rotation: 0,
 			x: Math.floor((this.columns - pieceBoxSize(kind)) / 2),

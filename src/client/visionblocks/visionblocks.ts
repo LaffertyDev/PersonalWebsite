@@ -7,7 +7,7 @@ import { Game } from "./game";
 import { GamepadPoller, InputHub, wireTouchButtons } from "../vision-common/input";
 import { Action, KEY_BINDINGS, readPad } from "./input";
 import { pieceCells } from "./pieces";
-import { BoardCanvas, boardPixelSize, fitCellSize, IBoardContents } from "./renderer";
+import { BlockColor, BoardCanvas, boardPixelSize, fitCellSize, IBoardContents } from "./renderer";
 import { DEFAULT_SETTINGS, IVisionSettings, loadSettings, saveSettings, sanitizeSettings } from "./settings";
 import { SwapSchedule } from "./swap";
 
@@ -48,11 +48,11 @@ let settings: IVisionSettings = loadSettings();
 let paint: IPalette = settings;
 let mode: Mode = "config";
 let game: Game | null = null;
-// Present only while playing with colour swapping on.
-let swaps: SwapSchedule | null = null;
 let lastFrame = performance.now();
 let lastHorizontal: "left" | "right" = "left";
 let hudKey = "";
+// Present only while playing with colour swapping on.
+let swaps: SwapSchedule | null = null;
 const repeatAt: Record<RepeatAction, number> = { left: 0, right: 0, softDrop: 0 };
 
 const input = new InputHub<Action>(handleAction);
@@ -67,8 +67,8 @@ const colorPanel = createColorPanel({
 	drawPattern: drawCalibrationPattern,
 	form,
 	names: {
-		colorA: { full: "the falling piece", short: "Falling piece" },
-		colorB: { full: "the landed blocks", short: "Landed blocks" },
+		colorA: { full: "the first eye's blocks", short: "Color A blocks" },
+		colorB: { full: "the other eye's blocks", short: "Color B blocks" },
 	},
 	onCalibrateClose: () => {
 		mode = "config";
@@ -94,10 +94,15 @@ function writeForm(values: IVisionSettings): void {
 	}
 	field("touchControls").value = values.touchControls;
 	(field("swapColors") as HTMLInputElement).checked = values.swapColors;
+	(field("rememberColors") as HTMLInputElement).checked = values.rememberColors;
 }
 
 function readForm(): IVisionSettings {
-	const raw: Record<string, unknown> = { ...colorPanel.read(), swapColors: (field("swapColors") as HTMLInputElement).checked };
+	const raw: Record<string, unknown> = {
+		...colorPanel.read(),
+		rememberColors: (field("rememberColors") as HTMLInputElement).checked,
+		swapColors: (field("swapColors") as HTMLInputElement).checked,
+	};
 	for (const name of [...NUMBER_FIELDS, "touchControls"]) {
 		raw[name] = field(name).value;
 	}
@@ -130,15 +135,12 @@ function drawCalibrationPattern(stage: HTMLElement, target: CalibrationTarget): 
 	calibrationBoard.setLayout(count, count, size, settings.gridWidth);
 
 	const isChecked = (x: number, y: number) => (x + y) % 2 === 0;
-	const cells = Array.from({ length: count * count }, (_, i) => [i % count, Math.floor(i / count)] as const);
-	calibrationBoard.draw(paint, target === "colorA"
-		? { active: cells.filter(([x, y]) => isChecked(x, y)), isLocked: () => false }
-		: { active: [], isLocked: isChecked });
+	calibrationBoard.draw(paint, { active: [], activeColor: target, colorAt: (x, y) => isChecked(x, y) ? target : null });
 }
 
 // A made-up board so colour choices can be judged before playing.
-function sampleBoard(columns: number, rows: number): IBoardContents {
-	const locked = new Set<number>();
+function sampleBoard(columns: number, rows: number, rememberColors: boolean): IBoardContents {
+	const locked = new Map<number, BlockColor>();
 	const depth = Math.max(1, Math.min(4, Math.floor(rows / 4)));
 	for (let k = 0; k < depth; k++) {
 		const y = rows - 1 - k;
@@ -146,7 +148,8 @@ function sampleBoard(columns: number, rows: number): IBoardContents {
 		for (let x = 0; x < columns; x++) {
 			const ragged = k === depth - 1 && x % 3 === 0;
 			if (x !== hole && !ragged) {
-				locked.add(y * columns + x);
+				// Remembered colours change every couple of squares, like pieces of both colours landing side by side.
+				locked.set(y * columns + x, rememberColors && Math.floor((x + k) / 2) % 2 === 0 ? "colorA" : "colorB");
 			}
 		}
 	}
@@ -155,7 +158,8 @@ function sampleBoard(columns: number, rows: number): IBoardContents {
 	const originY = Math.floor(rows / 3);
 	return {
 		active: pieceCells("T", 0).map(([x, y]) => [x + originX, y + originY] as const),
-		isLocked: (x, y) => locked.has(y * columns + x),
+		activeColor: "colorA",
+		colorAt: (x, y) => locked.get(y * columns + x) ?? null,
 	};
 }
 
@@ -170,7 +174,7 @@ function renderPreview(): void {
 	const size = fitCellSize(settings.cellSize, settings.columns, settings.rows, settings.gridWidth, availableWidth, availableHeight);
 
 	preview.setLayout(settings.columns, settings.rows, size, settings.gridWidth);
-	preview.draw(paint, sampleBoard(settings.columns, settings.rows));
+	preview.draw(paint, sampleBoard(settings.columns, settings.rows, settings.rememberColors));
 
 	const actual = boardPixelSize(settings.columns, settings.rows, settings.cellSize, settings.gridWidth);
 	previewNote.textContent = size < settings.cellSize
@@ -204,7 +208,7 @@ function startGame(): void {
 	applySettings(readForm());
 	writeForm(settings);
 
-	game = new Game(settings.columns, settings.rows);
+	game = new Game(settings.columns, settings.rows, settings.rememberColors);
 	swaps = settings.swapColors ? new SwapSchedule(settings.swapMinSeconds, settings.swapMaxSeconds) : null;
 	mode = "play";
 	input.releaseAll();
@@ -318,7 +322,7 @@ function playPaint(): IPalette {
 }
 
 function drawNextPiece(active: Game): void {
-	const kind = active.queue[0];
+	const { color, kind } = active.queue[0];
 	const cells = pieceCells(kind, 0);
 	const minX = Math.min(...cells.map(([x]) => x));
 	const maxX = Math.max(...cells.map(([x]) => x));
@@ -326,13 +330,14 @@ function drawNextPiece(active: Game): void {
 	const offsetX = Math.floor((4 - (maxX - minX + 1)) / 2) - minX;
 	nextPiece.draw(playPaint(), {
 		active: cells.map(([x, y]) => [x + offsetX, y - minY] as const),
-		isLocked: () => false,
+		activeColor: color,
+		colorAt: () => null,
 	});
 }
 
 function updateHud(active: Game): void {
 	const played = formatDuration(active.playedMs);
-	const key = `${played}|${active.score}|${active.lines}|${active.level}|${active.queue[0]}|${active.state}|${swaps?.isSwapped}`;
+	const key = `${played}|${active.score}|${active.lines}|${active.level}|${active.queue[0].kind}${active.queue[0].color}|${active.state}|${swaps?.isSwapped}`;
 	if (key === hudKey) {
 		return;
 	}
@@ -354,7 +359,11 @@ function updateHud(active: Game): void {
 }
 
 function render(active: Game): void {
-	board.draw(playPaint(), { active: active.activeCells(), isLocked: (x, y) => active.isLocked(x, y) });
+	board.draw(playPaint(), {
+		active: active.activeCells(),
+		activeColor: active.active?.color ?? "colorA",
+		colorAt: (x, y) => active.colorAt(x, y),
+	});
 	updateHud(active);
 }
 
