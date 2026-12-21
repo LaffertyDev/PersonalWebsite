@@ -2,6 +2,7 @@ import { CalibrationTarget, ICalibrationSlider, ICalibrationStep } from "../visi
 import { combinedColor } from "../vision-common/color";
 import { createColorPanel } from "../vision-common/colorPanel";
 import { el } from "../vision-common/dom";
+import { SessionHistory } from "../vision-common/history";
 import { formatDuration, Stopwatch } from "../vision-common/timer";
 import { brightnessOf, followNormalText, greenWords, blueIn, withBlue, withBrightness } from "./balance";
 import { loadIndex, loadPaper } from "./library";
@@ -46,6 +47,7 @@ const stopwatch = new Stopwatch((elapsed) => {
 	timeOut.textContent = formatDuration(elapsed);
 });
 
+const history = new SessionHistory("visionreader", [{ key: "text", label: "Text" }]);
 const colorPanel = createColorPanel({
 	apply: (colors) => applySettings({ ...settings, ...colors }),
 	colors: () => settings,
@@ -202,6 +204,10 @@ async function fillLibrary(): Promise<void> {
 
 function setState(next: ReadingState): void {
 	state = next;
+	// Finishing can be followed by "Keep reading", so the session only ends on leaving the reading screen.
+	if (state === "idle") {
+		history.end();
+	}
 	if (state === "reading") {
 		stopwatch.start();
 	} else {
@@ -238,6 +244,8 @@ function startReading(): void {
 
 	renderText(article, textBox.value, settings.coloredShare, Math.random() * 1e9);
 	stopwatch.reset();
+	const text = settings.source === OWN_TEXT ? "Own text" : sourceSelect.selectedOptions[0]?.textContent ?? "";
+	history.begin(() => ({ durationMs: stopwatch.elapsedMs, stats: { text } }));
 	setState("reading");
 	scroller.scrollTop = 0;
 }

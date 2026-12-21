@@ -2,6 +2,7 @@ import { CalibrationTarget } from "../vision-common/calibration";
 import { createColorPanel } from "../vision-common/colorPanel";
 import { paintColor } from "../vision-common/color";
 import { el } from "../vision-common/dom";
+import { SessionHistory } from "../vision-common/history";
 import { diamondSize, drawDots, prepareCanvas } from "./dots";
 import { DEFAULT_SETTINGS, IDotSettings, loadSettings, NUMBER_FIELDS, sanitizeSettings, saveSettings } from "./settings";
 
@@ -21,6 +22,14 @@ const stageCanvas = el<HTMLCanvasElement>("w4-canvas");
 let settings: IDotSettings = loadSettings();
 // Colour A's distance from the centre in pixels, negative to the left. Colour B is always the mirror image.
 let offset = 0;
+// The furthest colour A went each way this session.
+let furthestLeft = 0;
+let furthestRight = 0;
+
+const history = new SessionHistory("worth4dot", [
+	{ key: "furthestLeft", label: "Furthest left" },
+	{ key: "furthestRight", label: "Furthest right" },
+]);
 
 const calibrationCanvas = document.createElement("canvas");
 const colorPanel = createColorPanel({
@@ -122,6 +131,10 @@ function moveTo(next: number): void {
 	// Stops while at least half the diamond is still on screen.
 	const limit = Math.floor(stage.clientWidth / 2);
 	offset = Math.min(limit, Math.max(-limit, next));
+	if (!playScreen.hidden) {
+		furthestLeft = Math.min(furthestLeft, offset);
+		furthestRight = Math.max(furthestRight, offset);
+	}
 	render();
 }
 
@@ -132,9 +145,17 @@ function start(): void {
 	document.documentElement.classList.add("vb-playing");
 	playScreen.focus();
 	moveTo(0);
+	furthestLeft = 0;
+	furthestRight = 0;
+	const startedAt = performance.now();
+	history.begin(() => ({
+		durationMs: performance.now() - startedAt,
+		stats: { furthestLeft: signed(furthestLeft), furthestRight: signed(furthestRight) },
+	}));
 }
 
 function exit(): void {
+	history.end();
 	playScreen.hidden = true;
 	document.documentElement.classList.remove("vb-playing");
 	renderPreview();

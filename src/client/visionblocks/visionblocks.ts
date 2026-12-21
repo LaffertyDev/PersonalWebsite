@@ -2,6 +2,7 @@ import { CalibrationTarget } from "../vision-common/calibration";
 import { IPalette } from "../vision-common/color";
 import { createColorPanel } from "../vision-common/colorPanel";
 import { el } from "../vision-common/dom";
+import { SessionHistory } from "../vision-common/history";
 import { formatDuration } from "../vision-common/timer";
 import { Game } from "./game";
 import { GamepadPoller, InputHub, wireTouchButtons } from "../vision-common/input";
@@ -57,6 +58,7 @@ const repeatAt: Record<RepeatAction, number> = { left: 0, right: 0, softDrop: 0 
 
 const input = new InputHub<Action>(handleAction);
 const gamepads = new GamepadPoller(input, readPad);
+const history = new SessionHistory("visionblocks", [{ key: "score", label: "Score" }]);
 
 const calibrationCanvas = document.createElement("canvas");
 const calibrationBoard = new BoardCanvas(calibrationCanvas);
@@ -208,7 +210,9 @@ function startGame(): void {
 	applySettings(readForm());
 	writeForm(settings);
 
-	game = new Game(settings.columns, settings.rows, settings.rememberColors);
+	const current = new Game(settings.columns, settings.rows, settings.rememberColors);
+	game = current;
+	history.begin(() => ({ durationMs: current.playedMs, stats: { score: current.score } }));
 	swaps = settings.swapColors ? new SwapSchedule(settings.swapMinSeconds, settings.swapMaxSeconds) : null;
 	mode = "play";
 	input.releaseAll();
@@ -221,6 +225,7 @@ function startGame(): void {
 }
 
 function exitToConfig(): void {
+	history.end();
 	mode = "config";
 	game = null;
 	input.releaseAll();
@@ -378,6 +383,9 @@ function frame(now: number): void {
 			processHeldInputs(game, now);
 			game.tick(delta);
 			swaps?.update(game.playedMs);
+		}
+		if (game.state === "over") {
+			history.end();
 		}
 		render(game);
 	}

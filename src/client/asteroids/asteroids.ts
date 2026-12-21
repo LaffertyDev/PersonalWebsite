@@ -2,6 +2,7 @@ import { CalibrationTarget } from "../vision-common/calibration";
 import { createColorPanel } from "../vision-common/colorPanel";
 import { el } from "../vision-common/dom";
 import { GamepadPoller, InputHub, wireTouchButtons } from "../vision-common/input";
+import { SessionHistory } from "../vision-common/history";
 import { formatDuration } from "../vision-common/timer";
 import { drawGame, fitCanvas } from "./draw";
 import { AsteroidColor, createGame, IControls, IGame, IGameOptions, resizeGame, stepGame } from "./game";
@@ -45,6 +46,7 @@ let lastFrame = performance.now();
 const calibrationCanvas = document.createElement("canvas");
 const input = new InputHub<Action>(handleAction);
 const gamepads = new GamepadPoller(input, readPad);
+const history = new SessionHistory("asteroids", [{ key: "score", label: "Score" }]);
 const colorPanel = createColorPanel({
 	apply: (colors) => applySettings({ ...settings, ...colors }),
 	colors: () => settings,
@@ -181,6 +183,9 @@ function frame(now: number): void {
 	if (game && !playScreen.hidden) {
 		resizeGame(game, stage.clientWidth, stage.clientHeight);
 		stepGame(game, step.dt, playerControls());
+		if (game.state === "over") {
+			history.end();
+		}
 		drawGame(fitCanvas(canvas, game.width, game.height), game, settings);
 		showHud(game);
 	} else if (!calibrationOverlay.hidden) {
@@ -205,7 +210,9 @@ function wantsTouchControls(): boolean {
 }
 
 function restart(): void {
-	game = createGame(stage.clientWidth, stage.clientHeight, gameOptions(false));
+	const current = createGame(stage.clientWidth, stage.clientHeight, gameOptions(false));
+	game = current;
+	history.begin(() => ({ durationMs: current.playedMs, stats: { score: current.score } }));
 	hudText = "";
 	playScreen.focus();
 }
@@ -220,6 +227,7 @@ function start(): void {
 }
 
 function exit(): void {
+	history.end();
 	playScreen.hidden = true;
 	document.documentElement.classList.remove("vb-playing");
 	game = null;
