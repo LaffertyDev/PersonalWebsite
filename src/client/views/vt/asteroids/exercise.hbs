@@ -1,0 +1,37 @@
+<div id="vb-root" class="vb-root">
+	<div id="as-play" class="vb-play as-play" tabindex="-1">
+		<div class="as-bar vb-ui-panel">
+			<dl class="as-stats">
+				<div><dt>Score</dt><dd id="as-score">0</dd></div>
+				<div><dt>Lives</dt><dd id="as-lives">3</dd></div>
+				<div><dt>Time</dt><dd id="as-time">0:00</dd></div>
+			</dl>
+			<div class="as-bar-buttons">
+				<button type="button" id="as-btn-pause">Pause</button>
+				<button type="button" id="as-btn-restart">Restart</button>
+				<button type="button" id="as-btn-menu">Exit</button>
+			</div>
+		</div>
+		<div id="as-stage" class="as-stage">
+			<canvas id="as-canvas"></canvas>
+			<div id="as-status" class="vb-status" hidden>
+				<p id="as-status-text">Paused</p>
+				<p id="as-status-detail" class="vb-status-detail"></p>
+				<button type="button" id="as-status-btn">Resume</button>
+			</div>
+		</div>
+		<div id="as-touch" class="as-touch" hidden>
+			<div class="as-touch-group">
+				<button type="button" data-action="left" aria-label="Turn left">&#x27F2;</button>
+				<button type="button" data-action="right" aria-label="Turn right">&#x27F3;</button>
+			</div>
+			<div class="as-touch-group">
+				<button type="button" data-action="brake" aria-label="Brake">&#x25A0;</button>
+				<button type="button" data-action="thrust" aria-label="Thrust">&#x25B2;</button>
+				<button type="button" data-action="fire" class="as-fire" aria-label="Fire">&#x25CF;</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script type="module" src="/dist/asteroids.exercise.bundle.js"></script>

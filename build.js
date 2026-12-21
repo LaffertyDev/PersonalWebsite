@@ -2,6 +2,7 @@ import * as sass from "sass"
 
 import { createHash } from "crypto"
 import fs from "fs"
+import path from "path"
 import handlebars from "handlebars"
 
 class BuildSystem {
@@ -34,7 +35,8 @@ class BuildSystem {
 		const extension = "hbs";
 		const outDirectory = "www";
 		const viewDir = "src/client/views";
-		const views = ["index", "components", "404", "worldbuilder", "medievaldemo", "timedistance", "bladesclock", "visionblocks", "visionreader", "worth4dot", "asteroids"];
+		const views = ["index", "components", "404", "worldbuilder", "medievaldemo", "timedistance", "bladesclock", "vt/index",
+			...["visionblocks", "visionreader", "worth4dot", "asteroids"].flatMap((tool) => [`vt/${tool}/index`, `vt/${tool}/exercise`])];
 		const partials = ["footer", "header", "vision-colors", "vision-calibration", "vision-history"];
 
 		for(const partial of partials) {
@@ -63,6 +65,7 @@ class BuildSystem {
 
 			const viewFileName = `${view}.html`;
 			const writeFilePath = `${outDirectory}/${viewFileName}`;
+			fs.mkdirSync(path.dirname(writeFilePath), { recursive: true });
 			
 			fs.writeFile(writeFilePath, withLayout, (err) => {
 				if (err) {

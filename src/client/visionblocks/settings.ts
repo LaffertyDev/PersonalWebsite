@@ -79,3 +79,8 @@ export function loadSettings(): IVisionSettings {
 export function saveSettings(settings: IVisionSettings): void {
 	saveStored(STORAGE_KEY, JSON.stringify(settings));
 }
+
+export const SETTINGS_URL = "/vt/visionblocks/index.html";
+export const EXERCISE_URL = "/vt/visionblocks/exercise.html";
+export const HISTORY_ACTIVITY = "visionblocks";
+export const HISTORY_COLUMNS = [{ key: "score", label: "Score" }];

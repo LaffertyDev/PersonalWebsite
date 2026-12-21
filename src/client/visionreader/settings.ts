@@ -80,3 +80,16 @@ export function loadOwnText(): string {
 export function saveOwnText(text: string): void {
 	saveStored(OWN_TEXT_KEY, text);
 }
+
+export const SETTINGS_URL = "/vt/visionreader/index.html";
+export const EXERCISE_URL = "/vt/visionreader/exercise.html";
+export const HISTORY_ACTIVITY = "visionreader";
+export const HISTORY_COLUMNS = [{ key: "text", label: "Text" }];
+
+// Sets the text size, spacing, font and weight as CSS variables for the reading styles.
+export function applyTextStyle(root: HTMLElement, settings: IReaderSettings): void {
+	root.style.setProperty("--vr-size", `${settings.fontSize}px`);
+	root.style.setProperty("--vr-line", String(settings.lineHeight));
+	root.style.setProperty("--vr-font", settings.font === "sans" ? "Arial, Helvetica, sans-serif" : "Georgia, 'Times New Roman', serif");
+	root.style.setProperty("--vr-weight", settings.bold ? "bold" : "normal");
+}

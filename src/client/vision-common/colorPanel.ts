@@ -2,7 +2,7 @@
 // Markup comes from the vision-colors and vision-calibration partials, inside the activity's own <form>.
 
 import { CalibrationTarget, createCalibration, ICalibrationStep, ITargetNames } from "./calibration";
-import { COLOR_FIELDS, IColorSettings, IPalette, nativePrimariesAvailable, parseColorText, toPalette } from "./color";
+import { applyColorVariables, COLOR_FIELDS, IColorSettings, IPalette, nativePrimariesAvailable, parseColorText } from "./color";
 import { el } from "./dom";
 
 export interface IColorPanelHost {
@@ -51,11 +51,7 @@ export function createColorPanel(host: IColorPanelHost): IColorPanel {
 	}
 
 	function show(colors: IColorSettings): IPalette {
-		const paint = toPalette(colors);
-		host.root.style.setProperty("--vb-a", paint.colorA);
-		host.root.style.setProperty("--vb-b", paint.colorB);
-		host.root.style.setProperty("--vb-c", paint.colorC);
-		host.root.style.setProperty("--vb-d", paint.colorD);
+		const paint = applyColorVariables(host.root, colors);
 
 		native.checked = colors.nativePrimaries;
 		for (const name of fields) {

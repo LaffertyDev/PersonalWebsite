@@ -1,7 +1,6 @@
-// A record of past sessions, kept in localStorage and shown as a table on the configure screen.
-// Markup comes from the vision-history partial.
+// A record of past sessions, kept in localStorage. The exercise page records them, and the settings page shows them
+// as a table in the vision-history partial.
 
-import { el } from "./dom";
 import { loadStored, saveStored } from "./storage";
 import { formatDuration } from "./timer";
 
@@ -81,7 +80,10 @@ export class SessionHistory {
 	}
 
 	private render(): void {
-		const container = el("vb-history");
+		const container = document.getElementById("vb-history");
+		if (!container) {
+			return;
+		}
 		const sessions = loadSessions(this.storageKey);
 		if (sessions.length === 0) {
 			container.textContent = "No sessions yet.";

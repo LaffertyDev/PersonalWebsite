@@ -1,6 +1,6 @@
 <div id="vb-root" class="vb-root">
 	<section>
-		<header>Worth 4 Dot: Configure</header>
+		<header><a href="/vt/index.html">Vision Therapy</a>: Worth 4 Dot</header>
 		<div class="laff-section-copy">
 			<p>
 				Four dots in a diamond for red/green glasses. One eye sees the left, right and bottom dots, and the other sees
@@ -50,24 +50,7 @@
 		</div>
 	</section>
 
-	<div id="w4-play" class="vb-play w4-play" tabindex="-1" hidden>
-		<div class="w4-bar vb-ui-panel">
-			<span>Color A <strong id="w4-offset-a">0</strong></span>
-			<span class="w4-bar-buttons">
-				<button type="button" id="w4-center">Center</button>
-				<button type="button" id="w4-configure">Exit</button>
-			</span>
-			<span>Color B <strong id="w4-offset-b">0</strong></span>
-		</div>
-		<div id="w4-stage" class="w4-stage">
-			<canvas id="w4-canvas" aria-label="Worth 4 dot diamond"></canvas>
-		</div>
-		<div class="w4-touch">
-			<button type="button" id="w4-left" aria-label="Move Color A left and Color B right">&#x25C0;</button>
-			<button type="button" id="w4-right" aria-label="Move Color A right and Color B left">&#x25B6;</button>
-		</div>
-	</div>
 	{{> vision-calibration}}
 </div>
 
-<script type="module" src="/dist/worth4dot.bundle.js"></script>
+<script type="module" src="/dist/worth4dot.configure.bundle.js"></script>

@@ -67,3 +67,11 @@ export function loadSettings(): IDotSettings {
 export function saveSettings(settings: IDotSettings): void {
 	saveStored(STORAGE_KEY, JSON.stringify(settings));
 }
+
+export const SETTINGS_URL = "/vt/worth4dot/index.html";
+export const EXERCISE_URL = "/vt/worth4dot/exercise.html";
+export const HISTORY_ACTIVITY = "worth4dot";
+export const HISTORY_COLUMNS = [
+	{ key: "furthestLeft", label: "Furthest left" },
+	{ key: "furthestRight", label: "Furthest right" },
+];

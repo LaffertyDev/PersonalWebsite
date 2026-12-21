@@ -1,15 +1,16 @@
-import { CalibrationTarget } from "../vision-common/calibration";
-import { IPalette } from "../vision-common/color";
-import { createColorPanel } from "../vision-common/colorPanel";
+// The Vision Blocks game itself, using the settings saved on the settings page.
+
+import { applyColorVariables, IPalette } from "../vision-common/color";
 import { el } from "../vision-common/dom";
 import { SessionHistory } from "../vision-common/history";
+import { leaveFor, onShownAgain } from "../vision-common/navigation";
+import { GamepadPoller, InputHub, wireTouchButtons } from "../vision-common/input";
 import { formatDuration } from "../vision-common/timer";
 import { Game } from "./game";
-import { GamepadPoller, InputHub, wireTouchButtons } from "../vision-common/input";
 import { Action, KEY_BINDINGS, readPad } from "./input";
 import { pieceCells } from "./pieces";
-import { BlockColor, BoardCanvas, boardPixelSize, fitCellSize, IBoardContents } from "./renderer";
-import { DEFAULT_SETTINGS, IVisionSettings, loadSettings, saveSettings, sanitizeSettings } from "./settings";
+import { BoardCanvas, fitCellSize } from "./renderer";
+import { HISTORY_ACTIVITY, HISTORY_COLUMNS, IVisionSettings, loadSettings, SETTINGS_URL } from "./settings";
 import { SwapSchedule } from "./swap";
 
 // Held left/right waits this long before auto-repeating, then repeats at the second rate.
@@ -18,14 +19,7 @@ const SHIFT_REPEAT_MS = 50;
 const SOFT_DROP_REPEAT_MS = 40;
 const MAX_FRAME_MS = 100;
 
-type Mode = "config" | "play" | "calibrate";
 type RepeatAction = "left" | "right" | "softDrop";
-
-const root = el<HTMLElement>("vb-root");
-const form = el<HTMLFormElement>("vb-config-form");
-const previewWrap = el<HTMLElement>("vb-preview");
-const previewNote = el<HTMLElement>("vb-preview-note");
-const preview = new BoardCanvas(el<HTMLCanvasElement>("vb-preview-canvas"));
 
 const playScreen = el<HTMLElement>("vb-play");
 const boardWrap = el<HTMLElement>("vb-board-wrap");
@@ -42,12 +36,9 @@ const statusButton = el<HTMLButtonElement>("vb-status-btn");
 const pauseButton = el<HTMLButtonElement>("vb-btn-pause");
 const touchPad = el<HTMLElement>("vb-touch");
 
-const NUMBER_FIELDS = ["cellSize", "columns", "rows", "gridWidth", "swapMinSeconds", "swapMaxSeconds"] as const;
-
-let settings: IVisionSettings = loadSettings();
+const settings: IVisionSettings = loadSettings();
 // The colours actually painted: the stored hex values, possibly as Display P3 (see color.ts).
-let paint: IPalette = settings;
-let mode: Mode = "config";
+const paint: IPalette = applyColorVariables(el("vb-root"), settings);
 let game: Game | null = null;
 let lastFrame = performance.now();
 let lastHorizontal: "left" | "right" = "left";
@@ -58,133 +49,7 @@ const repeatAt: Record<RepeatAction, number> = { left: 0, right: 0, softDrop: 0 
 
 const input = new InputHub<Action>(handleAction);
 const gamepads = new GamepadPoller(input, readPad);
-const history = new SessionHistory("visionblocks", [{ key: "score", label: "Score" }]);
-
-const calibrationCanvas = document.createElement("canvas");
-const calibrationBoard = new BoardCanvas(calibrationCanvas);
-const colorPanel = createColorPanel({
-	apply: (colors) => applySettings({ ...settings, ...colors }),
-	colors: () => settings,
-	defaults: DEFAULT_SETTINGS,
-	drawPattern: drawCalibrationPattern,
-	form,
-	names: {
-		colorA: { full: "the first eye's blocks", short: "Color A blocks" },
-		colorB: { full: "the other eye's blocks", short: "Color B blocks" },
-	},
-	onCalibrateClose: () => {
-		mode = "config";
-		renderPreview();
-	},
-	onCalibrateOpen: () => {
-		mode = "calibrate";
-		input.releaseAll();
-	},
-	patternNoun: "squares",
-	root,
-});
-
-function field(name: string): HTMLInputElement | HTMLSelectElement {
-	return form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
-}
-
-// ---------- Configure screen ----------
-
-function writeForm(values: IVisionSettings): void {
-	for (const name of NUMBER_FIELDS) {
-		field(name).value = String(values[name]);
-	}
-	field("touchControls").value = values.touchControls;
-	(field("swapColors") as HTMLInputElement).checked = values.swapColors;
-	(field("rememberColors") as HTMLInputElement).checked = values.rememberColors;
-}
-
-function readForm(): IVisionSettings {
-	const raw: Record<string, unknown> = {
-		...colorPanel.read(),
-		rememberColors: (field("rememberColors") as HTMLInputElement).checked,
-		swapColors: (field("swapColors") as HTMLInputElement).checked,
-	};
-	for (const name of [...NUMBER_FIELDS, "touchControls"]) {
-		raw[name] = field(name).value;
-	}
-	// A half-typed number shouldn't wipe the saved value, so blanks fall back to the current setting.
-	for (const name of NUMBER_FIELDS) {
-		if (raw[name] === "") {
-			raw[name] = settings[name];
-		}
-	}
-	return sanitizeSettings(raw);
-}
-
-function applySettings(next: IVisionSettings): void {
-	settings = next;
-	saveSettings(settings);
-	paint = colorPanel.show(settings);
-	field("swapMinSeconds").disabled = !settings.swapColors;
-	field("swapMaxSeconds").disabled = !settings.swapColors;
-	renderPreview();
-}
-
-// A checkerboard of the colour being hidden: big, high-contrast edges are the hardest test.
-function drawCalibrationPattern(stage: HTMLElement, target: CalibrationTarget): void {
-	if (!calibrationCanvas.isConnected) {
-		stage.append(calibrationCanvas);
-	}
-
-	const count = 6;
-	const size = fitCellSize(120, count, count, settings.gridWidth, stage.clientWidth, stage.clientHeight);
-	calibrationBoard.setLayout(count, count, size, settings.gridWidth);
-
-	const isChecked = (x: number, y: number) => (x + y) % 2 === 0;
-	calibrationBoard.draw(paint, { active: [], activeColor: target, colorAt: (x, y) => isChecked(x, y) ? target : null });
-}
-
-// A made-up board so colour choices can be judged before playing.
-function sampleBoard(columns: number, rows: number, rememberColors: boolean): IBoardContents {
-	const locked = new Map<number, BlockColor>();
-	const depth = Math.max(1, Math.min(4, Math.floor(rows / 4)));
-	for (let k = 0; k < depth; k++) {
-		const y = rows - 1 - k;
-		const hole = (k * 3 + 2) % columns;
-		for (let x = 0; x < columns; x++) {
-			const ragged = k === depth - 1 && x % 3 === 0;
-			if (x !== hole && !ragged) {
-				// Remembered colours change every couple of squares, like pieces of both colours landing side by side.
-				locked.set(y * columns + x, rememberColors && Math.floor((x + k) / 2) % 2 === 0 ? "colorA" : "colorB");
-			}
-		}
-	}
-
-	const originX = Math.floor((columns - 3) / 2);
-	const originY = Math.floor(rows / 3);
-	return {
-		active: pieceCells("T", 0).map(([x, y]) => [x + originX, y + originY] as const),
-		activeColor: "colorA",
-		colorAt: (x, y) => locked.get(y * columns + x) ?? null,
-	};
-}
-
-function renderPreview(): void {
-	if (mode !== "config") {
-		return;
-	}
-
-	const styles = getComputedStyle(previewWrap);
-	const availableWidth = previewWrap.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
-	const availableHeight = Math.max(240, window.innerHeight * 0.75);
-	const size = fitCellSize(settings.cellSize, settings.columns, settings.rows, settings.gridWidth, availableWidth, availableHeight);
-
-	preview.setLayout(settings.columns, settings.rows, size, settings.gridWidth);
-	preview.draw(paint, sampleBoard(settings.columns, settings.rows, settings.rememberColors));
-
-	const actual = boardPixelSize(settings.columns, settings.rows, settings.cellSize, settings.gridWidth);
-	previewNote.textContent = size < settings.cellSize
-		? `Full size is ${actual.width}×${actual.height}px; shrunk here to ${size}px squares to fit.`
-		: `${actual.width}×${actual.height}px board.`;
-}
-
-// ---------- Play screen ----------
+const history = new SessionHistory(HISTORY_ACTIVITY, HISTORY_COLUMNS);
 
 function wantsTouchControls(): boolean {
 	if (settings.touchControls !== "auto") {
@@ -207,31 +72,18 @@ function layoutBoard(): void {
 }
 
 function startGame(): void {
-	applySettings(readForm());
-	writeForm(settings);
-
 	const current = new Game(settings.columns, settings.rows, settings.rememberColors);
 	game = current;
 	history.begin(() => ({ durationMs: current.playedMs, stats: { score: current.score } }));
 	swaps = settings.swapColors ? new SwapSchedule(settings.swapMinSeconds, settings.swapMaxSeconds) : null;
-	mode = "play";
 	input.releaseAll();
-	touchPad.hidden = !wantsTouchControls();
-	playScreen.classList.toggle("vb-has-touch", !touchPad.hidden);
-	playScreen.hidden = false;
-	document.documentElement.classList.add("vb-playing");
 	layoutBoard();
 	playScreen.focus();
 }
 
-function exitToConfig(): void {
+function exit(): void {
 	history.end();
-	mode = "config";
-	game = null;
-	input.releaseAll();
-	playScreen.hidden = true;
-	document.documentElement.classList.remove("vb-playing");
-	renderPreview();
+	leaveFor(SETTINGS_URL);
 }
 
 function togglePause(): void {
@@ -250,19 +102,6 @@ function togglePause(): void {
 
 function handleAction(action: Action): void {
 	const now = performance.now();
-
-	if (mode === "calibrate") {
-		return;
-	}
-
-	if (mode === "config") {
-		// Lets a controller start the game without touching the mouse.
-		if (action === "pause" || action === "rotateCw") {
-			startGame();
-		}
-		return;
-	}
-
 	if (!game) {
 		return;
 	}
@@ -272,7 +111,7 @@ function handleAction(action: Action): void {
 		return;
 	}
 	if (action === "quit") {
-		exitToConfig();
+		exit();
 		return;
 	}
 	if (game.state !== "playing") {
@@ -378,7 +217,7 @@ function frame(now: number): void {
 
 	gamepads.poll();
 
-	if (mode === "play" && game) {
+	if (game) {
 		if (game.state === "playing") {
 			processHeldInputs(game, now);
 			game.tick(delta);
@@ -395,31 +234,15 @@ function frame(now: number): void {
 
 function pauseIfPlaying(): void {
 	input.releaseAll();
-	if (mode === "play" && game?.state === "playing") {
+	if (game?.state === "playing") {
 		game.togglePause();
 	}
 }
 
-// ---------- Wiring ----------
-
-function wireConfigScreen(): void {
-	form.addEventListener("input", () => applySettings(readForm()));
-	form.addEventListener("change", () => writeForm(settings));
-	form.addEventListener("submit", (event) => {
-		event.preventDefault();
-		startGame();
-	});
-
-	el<HTMLButtonElement>("vb-reset").addEventListener("click", () => {
-		writeForm(DEFAULT_SETTINGS);
-		applySettings({ ...DEFAULT_SETTINGS });
-	});
-}
-
-function wirePlayScreen(): void {
+function wire(): void {
 	window.addEventListener("keydown", (event) => {
 		const action = KEY_BINDINGS[event.code];
-		if (mode !== "play" || !action) {
+		if (!action) {
 			return;
 		}
 		event.preventDefault();
@@ -430,7 +253,7 @@ function wirePlayScreen(): void {
 
 	window.addEventListener("keyup", (event) => {
 		const action = KEY_BINDINGS[event.code];
-		if (mode !== "play" || !action) {
+		if (!action) {
 			return;
 		}
 		event.preventDefault();
@@ -440,7 +263,7 @@ function wirePlayScreen(): void {
 	pauseButton.addEventListener("click", () => togglePause());
 	statusButton.addEventListener("click", () => togglePause());
 	el<HTMLButtonElement>("vb-btn-restart").addEventListener("click", () => startGame());
-	el<HTMLButtonElement>("vb-btn-menu").addEventListener("click", () => exitToConfig());
+	el<HTMLButtonElement>("vb-btn-menu").addEventListener("click", () => exit());
 
 	// Clicked buttons keep focus, and Space/Enter would then "click" them too.
 	playScreen.addEventListener("click", (event) => {
@@ -462,11 +285,13 @@ function wirePlayScreen(): void {
 }
 
 function init(): void {
-	writeForm(settings);
-	applySettings(settings);
-	wireConfigScreen();
-	wirePlayScreen();
-	new ResizeObserver(() => renderPreview()).observe(previewWrap);
+	document.documentElement.classList.add("vb-playing");
+	touchPad.hidden = !wantsTouchControls();
+	playScreen.classList.toggle("vb-has-touch", !touchPad.hidden);
+	wire();
+	// Shown again from Back or Forward: start fresh, with any settings changed since.
+	onShownAgain(() => window.location.reload());
+	startGame();
 	window.requestAnimationFrame(frame);
 }
 

@@ -1,15 +1,16 @@
+// The Vision Reader settings page: the text, colours, calibration, reading options, a preview and past sessions.
+
 import { CalibrationTarget, ICalibrationSlider, ICalibrationStep } from "../vision-common/calibration";
 import { combinedColor } from "../vision-common/color";
 import { createColorPanel } from "../vision-common/colorPanel";
 import { el } from "../vision-common/dom";
 import { SessionHistory } from "../vision-common/history";
-import { formatDuration, Stopwatch } from "../vision-common/timer";
+import { onShownAgain } from "../vision-common/navigation";
 import { brightnessOf, followNormalText, greenWords, blueIn, withBlue, withBrightness } from "./balance";
-import { loadIndex, loadPaper } from "./library";
-import { DEFAULT_SETTINGS, IReaderSettings, loadOwnText, loadSettings, OWN_TEXT, sanitizeSettings, saveOwnText, saveSettings } from "./settings";
+import { loadIndex, loadPaper, paperLabel } from "./library";
+import { applyTextStyle, DEFAULT_SETTINGS, EXERCISE_URL, HISTORY_ACTIVITY, HISTORY_COLUMNS, IReaderSettings, loadOwnText, loadSettings, OWN_TEXT, sanitizeSettings, saveOwnText, saveSettings } from "./settings";
 import { renderText } from "./words";
 
-type ReadingState = "idle" | "reading" | "paused" | "finished";
 
 const PREVIEW_CHARACTERS = 500;
 const PREVIEW_SEED = 7;
@@ -23,31 +24,16 @@ const textBox = el<HTMLTextAreaElement>("vr-input");
 const message = el("vr-message");
 const preview = el("vr-preview");
 
-const readScreen = el("vr-read");
-const scroller = el("vr-scroll");
-const article = el("vr-text");
-const timeOut = el("vr-time");
-const pauseButton = el<HTMLButtonElement>("vr-pause");
-const statusBox = el("vr-status");
-const statusText = el("vr-status-text");
-const statusDetail = el("vr-status-detail");
-const resumeButton = el<HTMLButtonElement>("vr-resume");
 
 const NUMBER_FIELDS = ["fontSize", "lineHeight", "coloredShare"] as const;
 
 let settings: IReaderSettings = loadSettings();
-let state: ReadingState = "idle";
 // Counts text loads, so a slow download can't overwrite a later choice.
 let loadId = 0;
 
 const calibrationText = document.createElement("div");
 calibrationText.className = "vr-text vr-cal-text";
 
-const stopwatch = new Stopwatch((elapsed) => {
-	timeOut.textContent = formatDuration(elapsed);
-});
-
-const history = new SessionHistory("visionreader", [{ key: "text", label: "Text" }]);
 const colorPanel = createColorPanel({
 	apply: (colors) => applySettings({ ...settings, ...colors }),
 	colors: () => settings,
@@ -90,10 +76,7 @@ function applySettings(next: IReaderSettings): void {
 	settings = followNormalText(settings, next);
 	saveSettings(settings);
 	colorPanel.show(settings);
-	root.style.setProperty("--vr-size", `${settings.fontSize}px`);
-	root.style.setProperty("--vr-line", String(settings.lineHeight));
-	root.style.setProperty("--vr-font", settings.font === "sans" ? "Arial, Helvetica, sans-serif" : "Georgia, 'Times New Roman', serif");
-	root.style.setProperty("--vr-weight", settings.bold ? "bold" : "normal");
+	applyTextStyle(root, settings);
 	el("vr-share-out").textContent = `${settings.coloredShare}%`;
 	renderPreview();
 }
@@ -189,7 +172,7 @@ async function fillLibrary(): Promise<void> {
 		for (const paper of await loadIndex()) {
 			const option = document.createElement("option");
 			option.value = String(paper.number);
-			option.textContent = `No. ${paper.number}: ${paper.title} (${paper.author})`;
+			option.textContent = paperLabel(paper);
 			group.append(option);
 		}
 	} catch {
@@ -200,60 +183,14 @@ async function fillLibrary(): Promise<void> {
 	sourceSelect.value = settings.source;
 }
 
-// ---------- Reading screen ----------
-
-function setState(next: ReadingState): void {
-	state = next;
-	// Finishing can be followed by "Keep reading", so the session only ends on leaving the reading screen.
-	if (state === "idle") {
-		history.end();
-	}
-	if (state === "reading") {
-		stopwatch.start();
-	} else {
-		stopwatch.stop();
-	}
-
-	readScreen.hidden = state === "idle";
-	document.documentElement.classList.toggle("vb-playing", state !== "idle");
-	// Hidden rather than removed, so the place in the text is kept.
-	scroller.classList.toggle("vr-concealed", state !== "reading");
-	pauseButton.disabled = state !== "reading";
-	statusBox.hidden = state === "reading" || state === "idle";
-	statusText.textContent = state === "finished" ? "Finished" : "Paused";
-	statusDetail.textContent = `You read for ${formatDuration(stopwatch.elapsedMs)}`;
-	resumeButton.textContent = state === "finished" ? "Keep reading" : "Resume";
-
-	if (state === "reading") {
-		// Lets Space, Page Down and the arrow keys scroll straight away.
-		scroller.focus();
-	} else if (state !== "idle") {
-		resumeButton.focus();
-	}
-}
-
 function startReading(): void {
 	applySettings(readForm());
-	writeForm(settings);
-
 	if (textBox.value.trim() === "") {
 		message.textContent = message.textContent || "Paste some text or choose a paper first.";
 		textBox.focus();
 		return;
 	}
-
-	renderText(article, textBox.value, settings.coloredShare, Math.random() * 1e9);
-	stopwatch.reset();
-	const text = settings.source === OWN_TEXT ? "Own text" : sourceSelect.selectedOptions[0]?.textContent ?? "";
-	history.begin(() => ({ durationMs: stopwatch.elapsedMs, stats: { text } }));
-	setState("reading");
-	scroller.scrollTop = 0;
-}
-
-function pauseIfReading(): void {
-	if (state === "reading") {
-		setState("paused");
-	}
+	window.location.assign(EXERCISE_URL);
 }
 
 // ---------- Wiring ----------
@@ -287,33 +224,14 @@ function wire(): void {
 		writeForm(defaults);
 		applySettings(defaults);
 	});
-
-	pauseButton.addEventListener("click", pauseIfReading);
-	resumeButton.addEventListener("click", () => setState("reading"));
-	el("vr-finish").addEventListener("click", () => setState("finished"));
-	el("vr-configure").addEventListener("click", () => setState("idle"));
-
-	window.addEventListener("keydown", (event) => {
-		if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
-			return;
-		}
-		if (event.code === "KeyP" && (state === "reading" || state === "paused")) {
-			setState(state === "reading" ? "paused" : "reading");
-		} else if (event.code === "Escape" && (state === "reading" || state === "paused")) {
-			setState("finished");
-		}
-	});
-
-	// Time in another tab or with the phone locked isn't reading time.
-	document.addEventListener("visibilitychange", () => {
-		if (document.hidden) {
-			pauseIfReading();
-		}
-	});
 }
 
 writeForm(settings);
 applySettings(settings);
+new SessionHistory(HISTORY_ACTIVITY, HISTORY_COLUMNS);
 wire();
+// Shown again from Back or Forward. Reloading, rather than refreshing the form in place, matters: Firefox
+// empties autocomplete="off" fields as it restores a page, and the page could also save stale settings.
+onShownAgain(() => window.location.reload());
 void fillLibrary();
 void chooseSource(settings.source);

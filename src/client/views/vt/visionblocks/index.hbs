@@ -1,6 +1,6 @@
 <div id="vb-root" class="vb-root">
 	<section>
-		<header>Vision Blocks: Configure</header>
+		<header><a href="/vt/index.html">Vision Therapy</a>: Vision Blocks</header>
 		<div class="laff-section-copy">
 			<p>
 				A falling-block puzzle for red/green glasses vision therapy. The falling piece and the landed blocks use
@@ -81,45 +81,7 @@
 		</div>
 	</section>
 
-	<div id="vb-play" class="vb-play" tabindex="-1" hidden>
-		<div class="vb-hud vb-ui-panel">
-			<dl class="vb-stats">
-				<div class="vb-time"><dt>Time</dt><dd id="vb-time">0:00</dd></div>
-				<div><dt>Score</dt><dd id="vb-score">0</dd></div>
-				<div><dt>Lines</dt><dd id="vb-lines">0</dd></div>
-				<div><dt>Level</dt><dd id="vb-level">1</dd></div>
-				<div class="vb-next"><dt>Next</dt><dd><canvas id="vb-next"></canvas></dd></div>
-			</dl>
-			<div class="vb-hud-buttons">
-				<button type="button" id="vb-btn-pause">Pause</button>
-				<button type="button" id="vb-btn-restart">Restart</button>
-				<button type="button" id="vb-btn-menu">Exit</button>
-			</div>
-			<p class="vb-keys">Arrows/ASD move, W/Up rotate, Shift hard drop, Space pause, Esc exit</p>
-		</div>
-		<div id="vb-board-wrap" class="vb-board-wrap">
-			<canvas id="vb-board"></canvas>
-			<div id="vb-status" class="vb-status" hidden>
-				<p id="vb-status-text">Paused</p>
-				<p id="vb-status-detail" class="vb-status-detail"></p>
-				<button type="button" id="vb-status-btn">Resume</button>
-			</div>
-		</div>
-		<div id="vb-touch" class="vb-touch" hidden>
-			<div class="vb-touch-move">
-				<button type="button" data-action="hardDrop" class="vb-t-up" aria-label="Hard drop">&#x2913;</button>
-				<button type="button" data-action="left" class="vb-t-left" aria-label="Move left">&#x25C0;</button>
-				<button type="button" data-action="softDrop" class="vb-t-down" aria-label="Soft drop">&#x25BC;</button>
-				<button type="button" data-action="right" class="vb-t-right" aria-label="Move right">&#x25B6;</button>
-			</div>
-			<div class="vb-touch-rotate">
-				<button type="button" data-action="rotateCcw" aria-label="Rotate counter-clockwise">&#x27F2;</button>
-				<button type="button" data-action="rotateCw" class="vb-t-cw" aria-label="Rotate clockwise">&#x27F3;</button>
-			</div>
-		</div>
-	</div>
-
 	{{> vision-calibration}}
 </div>
 
-<script type="module" src="/dist/visionblocks.bundle.js"></script>
+<script type="module" src="/dist/visionblocks.configure.bundle.js"></script>

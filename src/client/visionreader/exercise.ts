@@ -1,0 +1,130 @@
+// The reading itself, using the text and settings saved on the settings page.
+
+import { applyColorVariables } from "../vision-common/color";
+import { el } from "../vision-common/dom";
+import { SessionHistory } from "../vision-common/history";
+import { leaveFor, onShownAgain } from "../vision-common/navigation";
+import { formatDuration, Stopwatch } from "../vision-common/timer";
+import { loadIndex, loadPaper, paperLabel } from "./library";
+import { applyTextStyle, HISTORY_ACTIVITY, HISTORY_COLUMNS, IReaderSettings, loadOwnText, loadSettings, OWN_TEXT, SETTINGS_URL } from "./settings";
+import { renderText } from "./words";
+
+type ReadingState = "loading" | "reading" | "paused" | "finished";
+
+const root = el("vb-root");
+const scroller = el("vr-scroll");
+const article = el("vr-text");
+const timeOut = el("vr-time");
+const pauseButton = el<HTMLButtonElement>("vr-pause");
+const statusBox = el("vr-status");
+const statusText = el("vr-status-text");
+const statusDetail = el("vr-status-detail");
+const resumeButton = el<HTMLButtonElement>("vr-resume");
+
+const settings: IReaderSettings = loadSettings();
+let state: ReadingState = "loading";
+
+const stopwatch = new Stopwatch((elapsed) => {
+	timeOut.textContent = formatDuration(elapsed);
+});
+const history = new SessionHistory(HISTORY_ACTIVITY, HISTORY_COLUMNS);
+
+function setState(next: ReadingState): void {
+	state = next;
+	if (state === "reading") {
+		stopwatch.start();
+	} else {
+		stopwatch.stop();
+	}
+
+	// Hidden rather than removed, so the place in the text is kept.
+	scroller.classList.toggle("vr-concealed", state === "paused" || state === "finished");
+	pauseButton.disabled = state !== "reading";
+	statusBox.hidden = state === "reading" || state === "loading";
+	statusText.textContent = state === "finished" ? "Finished" : "Paused";
+	statusDetail.textContent = `You read for ${formatDuration(stopwatch.elapsedMs)}`;
+	resumeButton.textContent = state === "finished" ? "Keep reading" : "Resume";
+
+	if (state === "reading") {
+		// Lets Space, Page Down and the arrow keys scroll straight away.
+		scroller.focus();
+	} else if (state !== "loading") {
+		resumeButton.focus();
+	}
+}
+
+function exit(): void {
+	history.end();
+	leaveFor(SETTINGS_URL);
+}
+
+function pauseIfReading(): void {
+	if (state === "reading") {
+		setState("paused");
+	}
+}
+
+// The chosen text, and what to call it in the history.
+async function loadText(): Promise<{ label: string; text: string }> {
+	if (settings.source === OWN_TEXT) {
+		return { label: "Own text", text: loadOwnText() };
+	}
+	const [text, papers] = await Promise.all([loadPaper(settings.source), loadIndex().catch(() => [])]);
+	const paper = papers.find((item) => String(item.number) === settings.source);
+	return { label: paper ? paperLabel(paper) : `No. ${settings.source}`, text };
+}
+
+function wire(): void {
+	pauseButton.addEventListener("click", pauseIfReading);
+	resumeButton.addEventListener("click", () => setState("reading"));
+	el("vr-finish").addEventListener("click", () => setState("finished"));
+	el("vr-configure").addEventListener("click", exit);
+
+	window.addEventListener("keydown", (event) => {
+		if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+			return;
+		}
+		if (event.code === "KeyP" && (state === "reading" || state === "paused")) {
+			setState(state === "reading" ? "paused" : "reading");
+		} else if (event.code === "Escape" && (state === "reading" || state === "paused")) {
+			setState("finished");
+		}
+	});
+
+	// Time in another tab or with the phone locked isn't reading time.
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) {
+			pauseIfReading();
+		}
+	});
+}
+
+async function init(): Promise<void> {
+	applyColorVariables(root, settings);
+	applyTextStyle(root, settings);
+	document.documentElement.classList.add("vb-playing");
+	wire();
+	// Shown again from Back or Forward: start fresh, with any settings changed since.
+	onShownAgain(() => window.location.reload());
+	setState("loading");
+	article.textContent = "Loading…";
+
+	let loaded: { label: string; text: string };
+	try {
+		loaded = await loadText();
+	} catch {
+		article.textContent = "Couldn't load that paper. Check your connection and try again.";
+		return;
+	}
+	if (loaded.text.trim() === "") {
+		article.textContent = "There's no text to read. Go back and paste some, or choose a paper.";
+		return;
+	}
+
+	renderText(article, loaded.text, settings.coloredShare, Math.random() * 1e9);
+	history.begin(() => ({ durationMs: stopwatch.elapsedMs, stats: { text: loaded.label } }));
+	setState("reading");
+	scroller.scrollTop = 0;
+}
+
+void init();

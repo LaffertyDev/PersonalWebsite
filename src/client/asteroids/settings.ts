@@ -6,6 +6,7 @@
 //   D = background
 
 import { IColorSettings, sanitizeColors } from "../vision-common/color";
+import { AsteroidColor, IGameOptions } from "./game";
 import { clampInt, IRange } from "../vision-common/numbers";
 import { loadStoredObject, saveStored } from "../vision-common/storage";
 
@@ -64,4 +65,28 @@ export function loadSettings(): IAsteroidSettings {
 
 export function saveSettings(settings: IAsteroidSettings): void {
 	saveStored(STORAGE_KEY, JSON.stringify(settings));
+}
+
+export const SETTINGS_URL = "/vt/asteroids/index.html";
+export const EXERCISE_URL = "/vt/asteroids/exercise.html";
+export const HISTORY_ACTIVITY = "asteroids";
+export const HISTORY_COLUMNS = [{ key: "score", label: "Score" }];
+
+// The demos stay busy without crowding a small preview.
+const DEMO_MAX_ASTEROIDS = 8;
+const DEMO_SPAWN_SECONDS = 2;
+
+function randomColor(): AsteroidColor {
+	return Math.random() < 0.5 ? "colorA" : "colorB";
+}
+
+export function gameOptions(settings: IAsteroidSettings, demo: boolean, pickColor: () => AsteroidColor = randomColor): IGameOptions {
+	return {
+		demo,
+		lives: settings.lives,
+		maxAsteroids: demo ? Math.min(settings.maxAsteroids, DEMO_MAX_ASTEROIDS) : settings.maxAsteroids,
+		pickColor,
+		spawnSeconds: demo ? Math.min(settings.spawnSeconds, DEMO_SPAWN_SECONDS) : settings.spawnSeconds,
+		speed: settings.asteroidSpeed / 100,
+	};
 }

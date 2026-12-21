@@ -105,6 +105,16 @@ export function sanitizeColors(raw: Partial<Record<keyof IColorSettings, unknown
 	};
 }
 
+// Sets --vb-a..d on the element for CSS to use, and returns the colours to paint with.
+export function applyColorVariables(root: HTMLElement, colors: IColorSettings): IPalette {
+	const paint = toPalette(colors);
+	root.style.setProperty("--vb-a", paint.colorA);
+	root.style.setProperty("--vb-b", paint.colorB);
+	root.style.setProperty("--vb-c", paint.colorC);
+	root.style.setProperty("--vb-d", paint.colorD);
+	return paint;
+}
+
 export function toPalette(colors: IColorSettings): IPalette {
 	return {
 		colorA: paintColor(colors.colorA, colors.nativePrimaries),

@@ -1,6 +1,6 @@
 <div id="vb-root" class="vb-root">
 	<section>
-		<header>Vision Reader: Configure</header>
+		<header><a href="/vt/index.html">Vision Therapy</a>: Vision Reader</header>
 		<div class="laff-section-copy">
 			<p>
 				An anti-suppression reading activity for red/green glasses. Some words are drawn so only one eye can see them,
@@ -61,25 +61,7 @@
 		</div>
 	</section>
 
-	<div id="vr-read" class="vb-play vr-read" hidden>
-		<div class="vr-bar vb-ui-panel">
-			<span>Time <strong id="vr-time" class="vr-time">0:00</strong></span>
-			<span class="vr-bar-buttons">
-				<button type="button" id="vr-pause">Pause</button>
-				<button type="button" id="vr-finish">Finish</button>
-			</span>
-		</div>
-		<div id="vr-scroll" class="vr-scroll" tabindex="0">
-			<article id="vr-text" class="vr-text"></article>
-		</div>
-		<div id="vr-status" class="vb-status" hidden>
-			<p id="vr-status-text"></p>
-			<p id="vr-status-detail" class="vb-status-detail"></p>
-			<button type="button" id="vr-resume">Resume</button>
-			<button type="button" id="vr-configure">Exit</button>
-		</div>
-	</div>
 	{{> vision-calibration}}
 </div>
 
-<script type="module" src="/dist/visionreader.bundle.js"></script>
+<script type="module" src="/dist/visionreader.configure.bundle.js"></script>

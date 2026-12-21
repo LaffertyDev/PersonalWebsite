@@ -24,3 +24,7 @@ export async function loadIndex(): Promise<IPaper[]> {
 export async function loadPaper(paperNumber: string): Promise<string> {
 	return (await get(`${paperNumber}.txt`)).text();
 }
+
+export function paperLabel(paper: IPaper): string {
+	return `No. ${paper.number}: ${paper.title} (${paper.author})`;
+}
