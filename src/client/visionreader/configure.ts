@@ -6,7 +6,7 @@ import { createColorPanel } from "../vision-common/colorPanel";
 import { el } from "../vision-common/dom";
 import { SessionHistory } from "../vision-common/history";
 import { onShownAgain } from "../vision-common/navigation";
-import { brightnessOf, followNormalText, greenWords, blueIn, withBlue, withBrightness } from "./balance";
+import { brightnessOf, followNormalText, withBrightness } from "./balance";
 import { loadIndex, loadPaper, paperLabel } from "./library";
 import { applyTextStyle, DEFAULT_SETTINGS, EXERCISE_URL, HISTORY_ACTIVITY, HISTORY_COLUMNS, IReaderSettings, loadOwnText, loadSettings, OWN_TEXT, sanitizeSettings, saveOwnText, saveSettings } from "./settings";
 import { renderText } from "./words";
@@ -105,23 +105,12 @@ function drawMatchPattern(stage: HTMLElement): void {
 function matchStep(): ICalibrationStep {
 	const percentSlider = (label: string, min: number, value: () => number, set: (value: number) => void): ICalibrationSlider =>
 		({ label, max: 100, min, set, text: () => `${value()}%`, value });
-	const blue = percentSlider("Blue added to green words", 0, () => {
-		const green = greenWords(settings);
-		return green ? blueIn(settings[green]) : 0;
-	}, (value) => {
-		const green = greenWords(settings);
-		if (green) {
-			applySettings({ ...settings, [green]: withBlue(settings[green], value) });
-		}
-	});
 
 	return {
 		drawPattern: drawMatchPattern,
 		instructions: [
 			"Open <strong>both eyes</strong> and compare the words.",
 			"Leave the dimmest words alone and turn the brighter ones down until they match. Normal text follows along.",
-			"If it's all too dark now, raise <em>Blue added to green words</em>. Some green lenses let blue through.",
-			"If you added blue, close the eye behind the <strong>green</strong> lens. If you can see the green words, turn the blue back down.",
 		],
 		sliders: [
 			percentSlider("Color A words", 10, () => brightnessOf(settings.colorA),
@@ -130,7 +119,6 @@ function matchStep(): ICalibrationStep {
 				(value) => applySettings({ ...settings, colorB: withBrightness(settings.colorB, value) })),
 			percentSlider("Normal text", 10, () => settings.normalLevel,
 				(value) => applySettings({ ...settings, colorC: combinedColor(settings, value), normalLevel: value })),
-			{ ...blue, isDisabled: () => greenWords(settings) === null },
 		],
 		title: "match the brightness",
 	};

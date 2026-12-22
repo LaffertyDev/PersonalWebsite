@@ -86,6 +86,11 @@
 	visibility: hidden;
 }
 
+.vb-play .vr-text {
+	// Outranks the fixed interface colour the play screen gives its other text.
+	color: var(--vb-c);
+}
+
 .vb-play .vr-cal-text {
 	font-size: max(var(--vr-size), 2rem);
 
