@@ -26,6 +26,11 @@ const resumeButton = el<HTMLButtonElement>("vr-resume");
 const settings: IReaderSettings = loadSettings();
 let state: ReadingState = "loading";
 let position: ReadingPosition | null = null;
+let highlights = 0;
+// The highlight still on screen, already counted. Changing or extending it doesn't count again.
+let lastHighlight: Range | null = null;
+let pointerDown = false;
+let settleTimer = 0;
 
 // The window moves anywhere on the play screen below the bar.
 const drift = new Drift(scroller, settings.velocity, () => {
@@ -62,7 +67,8 @@ function setState(next: ReadingState): void {
 	statusBox.hidden = state === "reading" || state === "loading";
 	statusText.textContent = state === "finished" ? "Finished" : "Paused";
 	const lines = position?.linesRead() ?? 0;
-	statusDetail.textContent = `You read ${lines} ${lines === 1 ? "line" : "lines"} in ${formatDuration(stopwatch.elapsedMs)}`;
+	statusDetail.textContent = `You read ${lines} ${lines === 1 ? "line" : "lines"} in ${formatDuration(stopwatch.elapsedMs)}`
+		+ ` and highlighted ${highlights} ${highlights === 1 ? "time" : "times"}`;
 	resumeButton.textContent = state === "finished" ? "Keep reading" : "Resume";
 
 	if (state === "reading") {
@@ -119,7 +125,47 @@ function scrollByLines(lines: number): void {
 	scroller.scrollTop = Math.max(0, line) * lineHeight;
 }
 
+// Counts a highlight once a selection of the text is finished.
+function countHighlight(): void {
+	const selection = window.getSelection();
+	if (!selection || selection.isCollapsed) {
+		// Cleared, so highlighting the same words again is a new highlight.
+		lastHighlight = null;
+		return;
+	}
+	if (state !== "reading" || selection.toString().trim() === ""
+		|| !article.contains(selection.anchorNode) || !article.contains(selection.focusNode)) {
+		return;
+	}
+	const range = selection.getRangeAt(0);
+	const overlapsLast = lastHighlight !== null
+		&& range.compareBoundaryPoints(Range.START_TO_END, lastHighlight) >= 0
+		&& range.compareBoundaryPoints(Range.END_TO_START, lastHighlight) <= 0;
+	if (!overlapsLast) {
+		highlights++;
+	}
+	lastHighlight = range.cloneRange();
+}
+
 function wire(): void {
+	// A mouse or finger selection is finished when it lets go. Keyboard and touch-handle selections have no such moment,
+	// so they count once the selection stops changing.
+	document.addEventListener("pointerdown", () => {
+		pointerDown = true;
+	});
+	document.addEventListener("pointerup", () => {
+		pointerDown = false;
+		countHighlight();
+	});
+	document.addEventListener("pointercancel", () => {
+		pointerDown = false;
+	});
+	document.addEventListener("selectionchange", () => {
+		window.clearTimeout(settleTimer);
+		if (!pointerDown) {
+			settleTimer = window.setTimeout(countHighlight, 500);
+		}
+	});
 	scroller.addEventListener("keydown", (event) => {
 		const lines = linesFor(event);
 		if (lines !== 0 && state === "reading" && !event.metaKey && !event.ctrlKey && !event.altKey) {
@@ -185,7 +231,7 @@ async function init(): Promise<void> {
 			place.update();
 		}
 	});
-	history.begin(() => ({ durationMs: stopwatch.elapsedMs, stats: { lines: place.linesRead(), text: loaded.label } }));
+	history.begin(() => ({ durationMs: stopwatch.elapsedMs, stats: { highlights, lines: place.linesRead(), text: loaded.label } }));
 	setState("reading");
 }
 

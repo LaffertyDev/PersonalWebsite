@@ -98,7 +98,7 @@ export function saveOwnText(text: string): void {
 export const SETTINGS_URL = "/vt/visionreader/index.html";
 export const EXERCISE_URL = "/vt/visionreader/exercise.html";
 export const HISTORY_ACTIVITY = "visionreader";
-export const HISTORY_COLUMNS = [{ key: "lines", label: "Lines read" }, { key: "text", label: "Text" }];
+export const HISTORY_COLUMNS = [{ key: "lines", label: "Lines read" }, { key: "highlights", label: "Highlights" }, { key: "text", label: "Text" }];
 
 // Sets the text size, spacing, font and weight as CSS variables for the reading styles.
 export function applyTextStyle(root: HTMLElement, settings: IReaderSettings): void {
