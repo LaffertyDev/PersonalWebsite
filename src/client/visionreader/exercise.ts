@@ -8,7 +8,7 @@ import { formatDuration, Stopwatch } from "../vision-common/timer";
 import { Drift } from "./drift";
 import { loadIndex, loadPaper, paperLabel } from "./library";
 import { ReadingPosition } from "./position";
-import { applyTextStyle, HISTORY_ACTIVITY, HISTORY_COLUMNS, IReaderSettings, loadOwnText, loadSettings, OWN_TEXT, SETTINGS_URL } from "./settings";
+import { applyTextStyle, colorAShare, HISTORY_ACTIVITY, HISTORY_COLUMNS, IReaderSettings, loadOwnText, loadSettings, OWN_TEXT, SETTINGS_URL } from "./settings";
 import { renderText } from "./words";
 
 type ReadingState = "loading" | "reading" | "paused" | "finished";
@@ -220,7 +220,7 @@ async function init(): Promise<void> {
 		return;
 	}
 
-	renderText(article, loaded.text, settings.coloredShare, Math.random() * 1e9);
+	renderText(article, loaded.text, settings.coloredShare, colorAShare(settings), Math.random() * 1e9);
 	// The place is found by laying the text out, so the font has to be in first.
 	await document.fonts.ready;
 	const place = new ReadingPosition(scroller, article, settings.source, loaded.text, settings.visibleLines, lineHeightPx());

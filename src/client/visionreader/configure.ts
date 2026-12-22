@@ -8,7 +8,7 @@ import { SessionHistory } from "../vision-common/history";
 import { onShownAgain } from "../vision-common/navigation";
 import { brightnessOf, followNormalText, withBrightness } from "./balance";
 import { loadIndex, loadPaper, paperLabel } from "./library";
-import { applyTextStyle, DEFAULT_SETTINGS, EXERCISE_URL, HISTORY_ACTIVITY, HISTORY_COLUMNS, IReaderSettings, loadOwnText, loadSettings, OWN_TEXT, sanitizeSettings, saveOwnText, saveSettings } from "./settings";
+import { applyTextStyle, colorAShare, DEFAULT_SETTINGS, EXERCISE_URL, HISTORY_ACTIVITY, HISTORY_COLUMNS, IReaderSettings, loadOwnText, loadSettings, OWN_TEXT, sanitizeSettings, saveOwnText, saveSettings } from "./settings";
 import { renderText } from "./words";
 
 
@@ -25,7 +25,7 @@ const message = el("vr-message");
 const preview = el("vr-preview");
 
 
-const NUMBER_FIELDS = ["fontSize", "lineHeight", "coloredShare", "velocity", "visibleLines"] as const;
+const NUMBER_FIELDS = ["fontSize", "lineHeight", "coloredShare", "greenShare", "velocity", "visibleLines"] as const;
 
 let settings: IReaderSettings = loadSettings();
 // Counts text loads, so a slow download can't overwrite a later choice.
@@ -79,13 +79,14 @@ function applySettings(next: IReaderSettings): void {
 	colorPanel.show(settings);
 	applyTextStyle(root, settings);
 	el("vr-share-out").textContent = `${settings.coloredShare}%`;
+	el("vr-balance-out").textContent = `${100 - settings.greenShare}% red / ${settings.greenShare}% green`;
 	field("velocity").disabled = !settings.moving;
 	renderPreview();
 }
 
 function renderPreview(): void {
 	const start = textBox.value.trim().slice(0, PREVIEW_CHARACTERS);
-	renderText(preview, start || SAMPLE_TEXT, settings.coloredShare, PREVIEW_SEED);
+	renderText(preview, start || SAMPLE_TEXT, settings.coloredShare, colorAShare(settings), PREVIEW_SEED);
 }
 
 // All the words in the colour being hidden, at no less than headline size so any leak is easy to spot.
@@ -100,7 +101,8 @@ function drawCalibrationPattern(stage: HTMLElement, target: CalibrationTarget): 
 function drawMatchPattern(stage: HTMLElement): void {
 	stage.replaceChildren(calibrationText);
 	calibrationText.classList.remove("vr-a", "vr-b");
-	renderText(calibrationText, SAMPLE_TEXT, 67, PREVIEW_SEED);
+	// An even split, so there are plenty of both colours to compare.
+	renderText(calibrationText, SAMPLE_TEXT, 67, 50, PREVIEW_SEED);
 }
 
 // Lenses rarely pass the same amount of light, so once each colour is hidden from the wrong eye, even them out.

@@ -4,7 +4,7 @@
 //   A = words only one eye sees, B = words only the other eye sees
 //   C = normal text (both eyes), D = background
 
-import { IColorSettings, sanitizeColors } from "../vision-common/color";
+import { IColorSettings, parseHex, sanitizeColors } from "../vision-common/color";
 import { clampInt, clampNumber, IRange } from "../vision-common/numbers";
 import { loadStored, loadStoredObject, saveStored } from "../vision-common/storage";
 
@@ -20,6 +20,8 @@ export interface IReaderSettings extends IColorSettings {
 	coloredShare: number;
 	font: FontChoice;
 	fontSize: number;
+	// Percentage of one-eye words drawn in green rather than red.
+	greenShare: number;
 	lineHeight: number;
 	// Whether the reading window drifts around the screen.
 	moving: boolean;
@@ -42,6 +44,7 @@ export const DEFAULT_SETTINGS: Readonly<IReaderSettings> = {
 	coloredShare: 50,
 	font: "sans",
 	fontSize: 28,
+	greenShare: 50,
 	lineHeight: 1.6,
 	moving: true,
 	nativePrimaries: true,
@@ -51,9 +54,10 @@ export const DEFAULT_SETTINGS: Readonly<IReaderSettings> = {
 	visibleLines: 9,
 };
 
-const LIMITS: Readonly<Record<"coloredShare" | "fontSize" | "lineHeight" | "normalLevel" | "velocity" | "visibleLines", IRange>> = {
+const LIMITS: Readonly<Record<"coloredShare" | "fontSize" | "greenShare" | "lineHeight" | "normalLevel" | "velocity" | "visibleLines", IRange>> = {
 	coloredShare: { max: 100, min: 0 },
 	fontSize: { max: 96, min: 10 },
+	greenShare: { max: 100, min: 0 },
 	lineHeight: { max: 3, min: 1 },
 	normalLevel: { max: 100, min: 10 },
 	velocity: { max: 400, min: 5 },
@@ -70,6 +74,7 @@ export function sanitizeSettings(raw: Partial<Record<keyof IReaderSettings, unkn
 		coloredShare: clampInt(raw.coloredShare, LIMITS.coloredShare, DEFAULT_SETTINGS.coloredShare),
 		font: raw.font === "serif" ? "serif" : "sans",
 		fontSize: clampInt(raw.fontSize, LIMITS.fontSize, DEFAULT_SETTINGS.fontSize),
+		greenShare: clampInt(raw.greenShare, LIMITS.greenShare, DEFAULT_SETTINGS.greenShare),
 		lineHeight: clampNumber(raw.lineHeight, LIMITS.lineHeight, DEFAULT_SETTINGS.lineHeight),
 		moving: raw.moving === undefined ? DEFAULT_SETTINGS.moving : raw.moving === true,
 		normalLevel: clampInt(raw.normalLevel, LIMITS.normalLevel, DEFAULT_SETTINGS.normalLevel),
@@ -99,6 +104,16 @@ export const SETTINGS_URL = "/vt/visionreader/index.html";
 export const EXERCISE_URL = "/vt/visionreader/exercise.html";
 export const HISTORY_ACTIVITY = "visionreader";
 export const HISTORY_COLUMNS = [{ key: "lines", label: "Lines read" }, { key: "highlights", label: "Highlights" }, { key: "text", label: "Text" }];
+
+// The percentage of one-eye words drawn in colour A. The balance is set as red against green, and whichever of A and
+// B is the redder takes the red share, so it still holds after the colours are swapped.
+export function colorAShare(settings: IReaderSettings): number {
+	const redness = (hex: string) => {
+		const [r, g] = parseHex(hex);
+		return r - g;
+	};
+	return redness(settings.colorA) >= redness(settings.colorB) ? 100 - settings.greenShare : settings.greenShare;
+}
 
 // Sets the text size, spacing, font and weight as CSS variables for the reading styles.
 export function applyTextStyle(root: HTMLElement, settings: IReaderSettings): void {
