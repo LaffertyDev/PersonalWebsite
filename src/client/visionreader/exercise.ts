@@ -6,6 +6,7 @@ import { SessionHistory } from "../vision-common/history";
 import { leaveFor, onShownAgain } from "../vision-common/navigation";
 import { formatDuration, Stopwatch } from "../vision-common/timer";
 import { loadIndex, loadPaper, paperLabel } from "./library";
+import { ReadingPosition } from "./position";
 import { applyTextStyle, HISTORY_ACTIVITY, HISTORY_COLUMNS, IReaderSettings, loadOwnText, loadSettings, OWN_TEXT, SETTINGS_URL } from "./settings";
 import { renderText } from "./words";
 
@@ -23,6 +24,7 @@ const resumeButton = el<HTMLButtonElement>("vr-resume");
 
 const settings: IReaderSettings = loadSettings();
 let state: ReadingState = "loading";
+let position: ReadingPosition | null = null;
 
 const stopwatch = new Stopwatch((elapsed) => {
 	timeOut.textContent = formatDuration(elapsed);
@@ -42,7 +44,8 @@ function setState(next: ReadingState): void {
 	pauseButton.disabled = state !== "reading";
 	statusBox.hidden = state === "reading" || state === "loading";
 	statusText.textContent = state === "finished" ? "Finished" : "Paused";
-	statusDetail.textContent = `You read for ${formatDuration(stopwatch.elapsedMs)}`;
+	const lines = position?.linesRead() ?? 0;
+	statusDetail.textContent = `You read ${lines} ${lines === 1 ? "line" : "lines"} in ${formatDuration(stopwatch.elapsedMs)}`;
 	resumeButton.textContent = state === "finished" ? "Keep reading" : "Resume";
 
 	if (state === "reading") {
@@ -74,7 +77,41 @@ async function loadText(): Promise<{ label: string; text: string }> {
 	return { label: paper ? paperLabel(paper) : `No. ${settings.source}`, text };
 }
 
+const VISIBLE_LINES = 7;
+
+// The reading styles set the font size in pixels and the spacing as a multiple of it.
+function lineHeightPx(): number {
+	return settings.fontSize * settings.lineHeight;
+}
+
+// Keys move the text by whole lines, so the window keeps showing exactly seven. A page keeps its last line in view.
+function linesFor(event: KeyboardEvent): number {
+	const page = VISIBLE_LINES - 1;
+	switch (event.code) {
+		case "ArrowDown": return 1;
+		case "ArrowUp": return -1;
+		case "PageDown": return page;
+		case "PageUp": return -page;
+		case "Space": return event.shiftKey ? -page : page;
+		default: return 0;
+	}
+}
+
+function scrollByLines(lines: number): void {
+	const lineHeight = lineHeightPx();
+	const line = Math.round(scroller.scrollTop / lineHeight) + lines;
+	scroller.scrollTop = Math.max(0, line) * lineHeight;
+}
+
 function wire(): void {
+	scroller.addEventListener("keydown", (event) => {
+		const lines = linesFor(event);
+		if (lines !== 0 && state === "reading" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+			event.preventDefault();
+			scrollByLines(lines);
+		}
+	});
+
 	pauseButton.addEventListener("click", pauseIfReading);
 	resumeButton.addEventListener("click", () => setState("reading"));
 	el("vr-finish").addEventListener("click", () => setState("finished"));
@@ -122,9 +159,18 @@ async function init(): Promise<void> {
 	}
 
 	renderText(article, loaded.text, settings.coloredShare, Math.random() * 1e9);
-	history.begin(() => ({ durationMs: stopwatch.elapsedMs, stats: { text: loaded.label } }));
+	// The place is found by laying the text out, so the font has to be in first.
+	await document.fonts.ready;
+	const place = new ReadingPosition(scroller, article, settings.source, loaded.text, VISIBLE_LINES, lineHeightPx());
+	place.restore();
+	position = place;
+	scroller.addEventListener("scroll", () => {
+		if (state === "reading") {
+			place.update();
+		}
+	});
+	history.begin(() => ({ durationMs: stopwatch.elapsedMs, stats: { lines: place.linesRead(), text: loaded.label } }));
 	setState("reading");
-	scroller.scrollTop = 0;
 }
 
 void init();

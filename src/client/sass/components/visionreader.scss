@@ -54,6 +54,7 @@
 
 .vr-bar {
 	grid-area: bar;
+	z-index: 1;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -69,8 +70,14 @@
 	font-variant-numeric: tabular-nums;
 }
 
+// A window seven lines tall, in the middle of the screen. Its height is counted in the text's own lines, and a
+// paragraph break is one blank line, so whole lines always fill it.
 .vr-scroll {
-	grid-area: text;
+	grid-row: 1 / -1;
+	grid-column: 1 / -1;
+	align-self: center;
+	height: calc(var(--vr-size) * var(--vr-line) * 7);
+	max-height: 100%;
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	outline: none;
@@ -78,7 +85,11 @@
 
 	.vr-text {
 		margin: 0 auto;
-		padding: 0 0.5rem 40vh;
+		padding: 0 0.5rem;
+	}
+
+	p {
+		margin-bottom: calc(var(--vr-line) * 1em);
 	}
 }
 
