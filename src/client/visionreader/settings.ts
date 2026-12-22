@@ -21,9 +21,15 @@ export interface IReaderSettings extends IColorSettings {
 	font: FontChoice;
 	fontSize: number;
 	lineHeight: number;
+	// Whether the reading window drifts around the screen.
+	moving: boolean;
 	// Brightness of normal text as a percentage of colours A and B combined.
 	normalLevel: number;
 	source: string;
+	// How many lines of text the reading window shows at once.
+	visibleLines: number;
+	// How fast the moving text travels, in pixels a second.
+	velocity: number;
 }
 
 export const DEFAULT_SETTINGS: Readonly<IReaderSettings> = {
@@ -37,16 +43,21 @@ export const DEFAULT_SETTINGS: Readonly<IReaderSettings> = {
 	font: "sans",
 	fontSize: 28,
 	lineHeight: 1.6,
+	moving: true,
 	nativePrimaries: true,
 	normalLevel: 60,
 	source: OWN_TEXT,
+	velocity: 45,
+	visibleLines: 9,
 };
 
-const LIMITS: Readonly<Record<"coloredShare" | "fontSize" | "lineHeight" | "normalLevel", IRange>> = {
+const LIMITS: Readonly<Record<"coloredShare" | "fontSize" | "lineHeight" | "normalLevel" | "velocity" | "visibleLines", IRange>> = {
 	coloredShare: { max: 100, min: 0 },
 	fontSize: { max: 96, min: 10 },
 	lineHeight: { max: 3, min: 1 },
 	normalLevel: { max: 100, min: 10 },
+	velocity: { max: 400, min: 5 },
+	visibleLines: { max: 40, min: 1 },
 };
 
 const SETTINGS_KEY = "visionreader.settings.v1";
@@ -60,8 +71,11 @@ export function sanitizeSettings(raw: Partial<Record<keyof IReaderSettings, unkn
 		font: raw.font === "serif" ? "serif" : "sans",
 		fontSize: clampInt(raw.fontSize, LIMITS.fontSize, DEFAULT_SETTINGS.fontSize),
 		lineHeight: clampNumber(raw.lineHeight, LIMITS.lineHeight, DEFAULT_SETTINGS.lineHeight),
+		moving: raw.moving === undefined ? DEFAULT_SETTINGS.moving : raw.moving === true,
 		normalLevel: clampInt(raw.normalLevel, LIMITS.normalLevel, DEFAULT_SETTINGS.normalLevel),
 		source: typeof raw.source === "string" && /^\d+$/.test(raw.source) ? raw.source : OWN_TEXT,
+		velocity: clampInt(raw.velocity, LIMITS.velocity, DEFAULT_SETTINGS.velocity),
+		visibleLines: clampInt(raw.visibleLines, LIMITS.visibleLines, DEFAULT_SETTINGS.visibleLines),
 	};
 }
 
@@ -90,6 +104,7 @@ export const HISTORY_COLUMNS = [{ key: "lines", label: "Lines read" }, { key: "t
 export function applyTextStyle(root: HTMLElement, settings: IReaderSettings): void {
 	root.style.setProperty("--vr-size", `${settings.fontSize}px`);
 	root.style.setProperty("--vr-line", String(settings.lineHeight));
+	root.style.setProperty("--vr-lines", String(settings.visibleLines));
 	root.style.setProperty("--vr-font", settings.font === "sans" ? "Arial, Helvetica, sans-serif" : "Georgia, 'Times New Roman', serif");
 	root.style.setProperty("--vr-weight", settings.bold ? "bold" : "normal");
 }

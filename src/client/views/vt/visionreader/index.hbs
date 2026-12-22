@@ -29,6 +29,18 @@
 							<input type="checkbox" name="bold" />
 							<span>Bold text (makes the coloured words look brighter)</span>
 						</label>
+						<label class="vb-check">
+							<input type="checkbox" name="moving" />
+							<span>Move the text around the screen</span>
+						</label>
+						<label class="vb-number-row">
+							<span>Velocity</span>
+							<input type="number" name="velocity" min="5" max="400" step="5" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Lines shown at once</span>
+							<input type="number" name="visibleLines" min="1" max="40" step="1" inputmode="numeric" />
+						</label>
 						<label class="vb-number-row">
 							<span>Text size (px)</span>
 							<input type="number" name="fontSize" min="10" max="96" step="1" inputmode="numeric" />

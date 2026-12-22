@@ -25,7 +25,7 @@ const message = el("vr-message");
 const preview = el("vr-preview");
 
 
-const NUMBER_FIELDS = ["fontSize", "lineHeight", "coloredShare"] as const;
+const NUMBER_FIELDS = ["fontSize", "lineHeight", "coloredShare", "velocity", "visibleLines"] as const;
 
 let settings: IReaderSettings = loadSettings();
 // Counts text loads, so a slow download can't overwrite a later choice.
@@ -61,10 +61,11 @@ function writeForm(values: IReaderSettings): void {
 	}
 	field("font").value = values.font;
 	(field("bold") as HTMLInputElement).checked = values.bold;
+	(field("moving") as HTMLInputElement).checked = values.moving;
 }
 
 function readForm(): IReaderSettings {
-	const raw: Record<string, unknown> = { ...colorPanel.read(), bold: (field("bold") as HTMLInputElement).checked, font: field("font").value, normalLevel: settings.normalLevel, source: settings.source };
+	const raw: Record<string, unknown> = { ...colorPanel.read(), bold: (field("bold") as HTMLInputElement).checked, font: field("font").value, moving: (field("moving") as HTMLInputElement).checked, normalLevel: settings.normalLevel, source: settings.source };
 	for (const name of NUMBER_FIELDS) {
 		// A half-typed number shouldn't wipe the saved value.
 		raw[name] = field(name).value === "" ? settings[name] : field(name).value;
@@ -78,6 +79,7 @@ function applySettings(next: IReaderSettings): void {
 	colorPanel.show(settings);
 	applyTextStyle(root, settings);
 	el("vr-share-out").textContent = `${settings.coloredShare}%`;
+	field("velocity").disabled = !settings.moving;
 	renderPreview();
 }
 

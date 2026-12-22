@@ -5,6 +5,7 @@ import { el } from "../vision-common/dom";
 import { SessionHistory } from "../vision-common/history";
 import { leaveFor, onShownAgain } from "../vision-common/navigation";
 import { formatDuration, Stopwatch } from "../vision-common/timer";
+import { Drift } from "./drift";
 import { loadIndex, loadPaper, paperLabel } from "./library";
 import { ReadingPosition } from "./position";
 import { applyTextStyle, HISTORY_ACTIVITY, HISTORY_COLUMNS, IReaderSettings, loadOwnText, loadSettings, OWN_TEXT, SETTINGS_URL } from "./settings";
@@ -26,6 +27,18 @@ const settings: IReaderSettings = loadSettings();
 let state: ReadingState = "loading";
 let position: ReadingPosition | null = null;
 
+// The window moves anywhere on the play screen below the bar.
+const drift = new Drift(scroller, settings.velocity, () => {
+	const play = el("vr-read");
+	const style = getComputedStyle(play);
+	const box = play.getBoundingClientRect();
+	const top = el("vr-bar").getBoundingClientRect().bottom + Number.parseFloat(style.rowGap);
+	const left = box.left + Number.parseFloat(style.paddingLeft);
+	const right = box.right - Number.parseFloat(style.paddingRight);
+	const bottom = box.bottom - Number.parseFloat(style.paddingBottom);
+	return new DOMRect(left, top, right - left, bottom - top);
+});
+
 const stopwatch = new Stopwatch((elapsed) => {
 	timeOut.textContent = formatDuration(elapsed);
 });
@@ -35,8 +48,12 @@ function setState(next: ReadingState): void {
 	state = next;
 	if (state === "reading") {
 		stopwatch.start();
+		if (settings.moving) {
+			drift.start();
+		}
 	} else {
 		stopwatch.stop();
+		drift.stop();
 	}
 
 	// Hidden rather than removed, so the place in the text is kept.
@@ -77,16 +94,15 @@ async function loadText(): Promise<{ label: string; text: string }> {
 	return { label: paper ? paperLabel(paper) : `No. ${settings.source}`, text };
 }
 
-const VISIBLE_LINES = 7;
-
 // The reading styles set the font size in pixels and the spacing as a multiple of it.
 function lineHeightPx(): number {
 	return settings.fontSize * settings.lineHeight;
 }
 
-// Keys move the text by whole lines, so the window keeps showing exactly seven. A page keeps its last line in view.
+// Keys move the text by whole lines, so the window keeps showing exactly the chosen number. A page keeps its last
+// line in view.
 function linesFor(event: KeyboardEvent): number {
-	const page = VISIBLE_LINES - 1;
+	const page = Math.max(1, settings.visibleLines - 1);
 	switch (event.code) {
 		case "ArrowDown": return 1;
 		case "ArrowUp": return -1;
@@ -161,7 +177,7 @@ async function init(): Promise<void> {
 	renderText(article, loaded.text, settings.coloredShare, Math.random() * 1e9);
 	// The place is found by laying the text out, so the font has to be in first.
 	await document.fonts.ready;
-	const place = new ReadingPosition(scroller, article, settings.source, loaded.text, VISIBLE_LINES, lineHeightPx());
+	const place = new ReadingPosition(scroller, article, settings.source, loaded.text, settings.visibleLines, lineHeightPx());
 	place.restore();
 	position = place;
 	scroller.addEventListener("scroll", () => {

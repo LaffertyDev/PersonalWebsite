@@ -70,14 +70,19 @@
 	font-variant-numeric: tabular-nums;
 }
 
-// A window seven lines tall, in the middle of the screen. Its height is counted in the text's own lines, and a
-// paragraph break is one blank line, so whole lines always fill it.
+// A window of the chosen number of lines, starting in the middle of the screen and drifting around it. Its height is counted in
+// the text's own lines, and a paragraph break is one blank line, so whole lines always fill it. It's only as wide as
+// the text, so it has room to move sideways too.
 .vr-scroll {
 	grid-row: 1 / -1;
 	grid-column: 1 / -1;
 	align-self: center;
-	height: calc(var(--vr-size) * var(--vr-line) * 7);
+	justify-self: center;
+	font-size: var(--vr-size);
+	width: min(38em, 100%);
+	height: calc(var(--vr-size) * var(--vr-line) * var(--vr-lines, 9));
 	max-height: 100%;
+	will-change: transform;
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	outline: none;
