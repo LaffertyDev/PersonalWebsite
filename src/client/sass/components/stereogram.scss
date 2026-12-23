@@ -1,0 +1,68 @@
+// Random dot stereogram exercise (src/client/stereogram).
+// Shares the configure, overlay and calibration styles in visionblocks.scss.
+
+.vb-play.sg-play {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	grid-template-areas:
+		"bar"
+		"stage"
+		"touch";
+}
+
+.sg-bar {
+	grid-area: bar;
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	gap: 0.5rem;
+
+	strong {
+		display: block;
+		font-size: 1.75rem;
+		line-height: 1.2;
+		font-variant-numeric: tabular-nums;
+	}
+
+	> :last-child {
+		text-align: right;
+	}
+}
+
+.sg-stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1.5rem;
+}
+
+.sg-bar-buttons {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.sg-stage {
+	grid-area: stage;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+
+	canvas {
+		display: block;
+	}
+}
+
+.sg-touch {
+	grid-area: touch;
+	display: none;
+	justify-content: space-between;
+
+	button {
+		width: 5rem;
+		height: 4rem;
+		font-size: 1.75rem;
+	}
+
+	@media (pointer: coarse) {
+		display: flex;
+	}
+}

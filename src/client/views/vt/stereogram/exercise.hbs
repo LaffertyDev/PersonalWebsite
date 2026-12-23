@@ -1,0 +1,26 @@
+<div id="vb-root" class="vb-root">
+	<div id="sg-play" class="vb-play sg-play" tabindex="-1">
+		<div class="sg-bar vb-ui-panel">
+			<span class="sg-stats">
+				<span>Radius <strong id="sg-radius">0</strong></span>
+				<span>Dot size <strong id="sg-dot-size">0</strong></span>
+			</span>
+			<span class="sg-bar-buttons">
+				<button type="button" id="sg-center">Center</button>
+				<button type="button" id="sg-configure">Exit</button>
+			</span>
+			<span>Shift <strong id="sg-shift">0</strong></span>
+		</div>
+		<div id="sg-stage" class="sg-stage">
+			<canvas id="sg-canvas" aria-label="Random dot stereogram"></canvas>
+		</div>
+		<div class="sg-touch">
+			<button type="button" id="sg-smaller" aria-label="Make the circle smaller">&#x25C0;</button>
+			<button type="button" id="sg-down" aria-label="Shift Color A left and Color B right">&#x25BC;</button>
+			<button type="button" id="sg-up" aria-label="Shift Color A right and Color B left">&#x25B2;</button>
+			<button type="button" id="sg-bigger" aria-label="Make the circle bigger">&#x25B6;</button>
+		</div>
+	</div>
+</div>
+
+<script type="module" src="/dist/stereogram.exercise.bundle.js"></script>

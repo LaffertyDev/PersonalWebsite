@@ -1,0 +1,42 @@
+<div id="vb-root" class="vb-root">
+	<section>
+		<header><a href="/vt/index.html">Vision Therapy</a>: Simple Random Dot Stereogram</header>
+		<div class="laff-section-copy">
+			<p>
+				A field of random dots for red/green glasses, with a circle hidden in it. Neither eye can see the circle on its
+				own; it only appears, in depth, when both eyes work together.
+			</p>
+			<div class="vb-config">
+				<form id="sg-form" class="vb-config-form" autocomplete="off">
+					{{> vision-colors nameA="one eye's dots" nameB="the other eye's dots" noColorC=true}}
+					<fieldset>
+						<legend>Stereogram</legend>
+						<label class="vb-number-row">
+							<span>Dot size (px)</span>
+							<input type="number" name="dotSize" min="1" max="40" step="1" inputmode="numeric" />
+						</label>
+						<label class="vb-number-row">
+							<span>Circle radius (px)</span>
+							<input type="number" name="radius" min="10" max="2000" step="1" inputmode="numeric" />
+						</label>
+					</fieldset>
+					<div class="vb-actions">
+						<button type="submit" class="vb-start">Start</button>
+						<button type="button" id="vb-reset" class="laff-btn">Reset to defaults</button>
+					</div>
+					<p class="vb-field-note">Left and right arrows (or A and D) make the circle smaller and bigger. Up (or W) shifts Color A right and Color B left; down (or S) does the opposite. Q and E make the dots smaller and bigger. R draws new random dots. Escape returns here.</p>
+				</form>
+				<div class="vb-preview-column">
+					<div id="sg-preview" class="vb-preview">
+						<canvas id="sg-preview-canvas" aria-label="Example stereogram using the chosen colours"></canvas>
+					</div>
+				</div>
+			</div>
+			{{> vision-history}}
+		</div>
+	</section>
+
+	{{> vision-calibration}}
+</div>
+
+<script type="module" src="/dist/stereogram.configure.bundle.js"></script>
