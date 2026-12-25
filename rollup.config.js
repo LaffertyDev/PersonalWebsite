@@ -7,5 +7,5 @@ export default [
 	WorldbuilderModule,
 	TimeDistanceModule,
 	ClockModule,
-	...["visionblocks", "visionreader", "worth4dot", "asteroids", "stereogram"].flatMap(visionBundles)
+	...["visionblocks", "visionreader", "worth4dot", "asteroids", "stereogram", "stereohunt"].flatMap(visionBundles)
 ];

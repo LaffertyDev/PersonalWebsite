@@ -38,6 +38,9 @@ export interface ICircle {
 	radius: number;
 	// How many dots colour A's copy of the circle sits right of centre. Colour B's sits the same distance left.
 	shift: number;
+	// The centre, in pixels from the top left. The middle when left out.
+	x?: number;
+	y?: number;
 }
 
 // The background and the circle's surface, remade only when the grid changes size.
@@ -56,8 +59,8 @@ export class Stereogram {
 		const surface = this.surface as DotField;
 
 		const [a, b, both, none] = [colors.colorA, colors.colorB, combinedColor(colors), colors.colorD].map(parseHex);
-		const centreX = columns / 2;
-		const centreY = rows / 2;
+		const centreX = circle.x === undefined ? columns / 2 : circle.x / dotSize;
+		const centreY = circle.y === undefined ? rows / 2 : circle.y / dotSize;
 		const radius = circle.radius / dotSize;
 		// Whether a dot of a copy of the circle centred `offset` dots right of the middle.
 		const inside = (column: number, row: number, offset: number) =>

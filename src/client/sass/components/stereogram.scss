@@ -35,6 +35,16 @@
 	gap: 0.25rem 1.5rem;
 }
 
+.sg-bar > .sg-stats:last-child {
+	justify-content: flex-end;
+}
+
+// Hunt: the stage is clicked to find the circle.
+.sg-hunt {
+	cursor: crosshair;
+	touch-action: manipulation;
+}
+
 .sg-bar-buttons {
 	display: flex;
 	gap: 0.5rem;

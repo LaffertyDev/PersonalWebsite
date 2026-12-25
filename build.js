@@ -36,7 +36,7 @@ class BuildSystem {
 		const outDirectory = "www";
 		const viewDir = "src/client/views";
 		const views = ["index", "components", "404", "worldbuilder", "medievaldemo", "timedistance", "bladesclock", "vt/index",
-			...["visionblocks", "visionreader", "worth4dot", "asteroids", "stereogram"].flatMap((tool) => [`vt/${tool}/index`, `vt/${tool}/exercise`])];
+			...["visionblocks", "visionreader", "worth4dot", "asteroids", "stereogram", "stereohunt"].flatMap((tool) => [`vt/${tool}/index`, `vt/${tool}/exercise`])];
 		const partials = ["footer", "header", "vision-colors", "vision-calibration", "vision-history"];
 
 		for(const partial of partials) {
