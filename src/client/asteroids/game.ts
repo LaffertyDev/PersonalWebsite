@@ -103,7 +103,8 @@ const MAX_SPEED = 420;
 
 const SHOT_SPEED = 520;
 const SHOT_LIFE = 1;
-const SHOT_COOLDOWN = 0.2;
+// Seconds between shots: three a second.
+const SHOT_COOLDOWN = 1 / 3;
 export const SHOT_RADIUS = 2.5;
 
 export const INVULNERABLE_SECONDS = 3;
