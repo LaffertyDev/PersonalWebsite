@@ -76,6 +76,8 @@ export interface IGame {
 	options: IGameOptions;
 	playedMs: number;
 	score: number;
+	// How far the screen shakes, in pixels, easing back to 0.
+	shake: number;
 	ship: IShip;
 	shots: IShot[];
 	spawnTimer: number;
@@ -106,11 +108,17 @@ const THRUST = 320;
 const BRAKE = 420;
 const MAX_SPEED = 420;
 
+// Screen shake, in pixels: very mild for each shot, modest for a hit. It eases off at SHAKE_DECAY pixels a second,
+// so a shot's lasts a moment and a hit's about a third of a second.
+const SHOT_SHAKE = 1.5;
+const HIT_SHAKE = 7;
+const SHAKE_DECAY = 20;
+
 const SHOT_SPEED = 520;
 const SHOT_LIFE = 1;
 // Seconds between shots: three a second.
 const SHOT_COOLDOWN = 1 / 3;
-export const SHOT_RADIUS = 2.5;
+export const SHOT_RADIUS = 3.5;
 
 export const INVULNERABLE_SECONDS = 3;
 export const BLINK_SECONDS = 0.15;
@@ -196,6 +204,7 @@ export function createGame(width: number, height: number, options: IGameOptions)
 		options,
 		playedMs: 0,
 		score: 0,
+		shake: 0,
 		ship: { angle: -Math.PI / 2, invulnerable: 0, thrusting: false, vx: 0, vy: 0, x: width / 2, y: height / 2 },
 		shots: [],
 		spawnTimer: options.spawnSeconds,
@@ -243,6 +252,7 @@ function moveShip(game: IGame, dt: number, controls: IControls): void {
 	game.fireCooldown -= dt;
 	if (controls.fire && game.fireCooldown <= 0) {
 		game.fireCooldown = SHOT_COOLDOWN;
+		game.shake = Math.max(game.shake, SHOT_SHAKE);
 		const [dx, dy] = [Math.cos(ship.angle), Math.sin(ship.angle)];
 		game.shots.push({
 			life: SHOT_LIFE,
@@ -275,6 +285,8 @@ function damage(game: IGame, asteroid: IAsteroid): void {
 }
 
 export function stepGame(game: IGame, dt: number, controls: IControls): void {
+	// Eases off even when paused or over, so the screen never stays shaken.
+	game.shake = Math.max(0, game.shake - SHAKE_DECAY * dt);
 	if (game.state !== "playing") {
 		return;
 	}
@@ -304,6 +316,7 @@ export function stepGame(game: IGame, dt: number, controls: IControls): void {
 	if (!game.options.demo && ship.invulnerable === 0
 		&& game.asteroids.some((asteroid) => distance(game, ship, asteroid) < asteroid.radius * 0.85 + SHIP_RADIUS * 0.8)) {
 		ship.invulnerable = INVULNERABLE_SECONDS;
+		game.shake = Math.max(game.shake, HIT_SHAKE);
 		game.lives -= 1;
 		if (game.lives <= 0) {
 			game.state = "over";

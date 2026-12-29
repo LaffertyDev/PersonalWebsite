@@ -122,6 +122,53 @@ function drawShipCopies(context: CanvasRenderingContext2D, game: IGame, dx: numb
 	}
 }
 
+interface IStar {
+	// Between 0 and 1.
+	brightness: number;
+	radius: number;
+	x: number;
+	y: number;
+}
+
+// About one star for every this many square pixels.
+const STAR_AREA = 5000;
+let stars: IStar[] = [];
+let starField = "";
+
+// A fixed scattering of small, dim stars, made again only when the field changes size.
+function starsFor(game: IGame): IStar[] {
+	const key = `${game.width}x${game.height}`;
+	if (key !== starField) {
+		starField = key;
+		stars = Array.from({ length: Math.round(game.width * game.height / STAR_AREA) }, () => ({
+			brightness: 0.25 + Math.random() * 0.55,
+			radius: 0.5 + Math.random() * 0.9,
+			x: Math.random() * game.width,
+			y: Math.random() * game.height,
+		}));
+	}
+	return stars;
+}
+
+// The stars sit behind everything. Flat, they're in colour C for both eyes. In depth mode they're a colour A and
+// colour B pair at the full separation away, so they sit behind everything in depth too. Where a pair overlaps, the
+// brighter of each channel wins, as on the layer, so neither eye's copy is cut.
+function drawStars(context: CanvasRenderingContext2D, game: IGame, colors: IColorSettings, paint: (hex: string) => string, half: number | null): void {
+	const passes: [string, number][] = half === null ? [[colors.colorC, 0]] : [[colors.colorA, -half], [colors.colorB, half]];
+	context.save();
+	context.globalCompositeOperation = "lighten";
+	for (const [color, dx] of passes) {
+		context.fillStyle = paint(color);
+		for (const star of starsFor(game)) {
+			context.globalAlpha = star.brightness;
+			context.beginPath();
+			context.arc(star.x + dx, star.y, star.radius, 0, Math.PI * 2);
+			context.fill();
+		}
+	}
+	context.restore();
+}
+
 // depthSeparation, in pixels, turns on depth mode; null draws flat.
 //
 // Flat: each asteroid is in colour A or B, so only one eye sees it, and the ship and shots are in colour C for both.
@@ -137,9 +184,17 @@ export function drawGame(context: CanvasRenderingContext2D, game: IGame, colors:
 	context.fillStyle = paint(colors.colorD);
 	context.fillRect(0, 0, game.width, game.height);
 	context.lineJoin = "round";
-	const layer = openLayer(context);
+
+	// Everything but the background shakes together.
+	context.save();
+	if (game.shake > 0) {
+		const angle = Math.random() * Math.PI * 2;
+		context.translate(Math.cos(angle) * game.shake, Math.sin(angle) * game.shake);
+	}
 
 	const half = (depthSeparation ?? 0) / 2;
+	drawStars(context, game, colors, paint, depthSeparation === null ? null : half);
+	const layer = openLayer(context);
 	for (const eye of ["colorA", "colorB"] as const) {
 		layer.fillStyle = layer.strokeStyle = paint(colors[eye]);
 		// The nudge for something toward you, as this eye sees it.
@@ -163,4 +218,5 @@ export function drawGame(context: CanvasRenderingContext2D, game: IGame, colors:
 		drawShots(context, game, 0);
 		drawShipCopies(context, game, 0);
 	}
+	context.restore();
 }
