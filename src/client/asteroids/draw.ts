@@ -61,65 +61,106 @@ function drawShip(context: CanvasRenderingContext2D, game: IGame, x: number, y: 
 	}
 }
 
-// Asteroids are drawn here first, on a clear layer, then laid over the background in one go.
-const asteroidLayer = document.createElement("canvas");
+// Shapes are drawn on this clear layer first, then laid over the background in one go.
+const layerCanvas = document.createElement("canvas");
 
-// Where asteroids overlap, each colour channel keeps the brighter of the two ("lighten"), so a red and a green
-// asteroid make yellow and both eyes still see their own. Two of the same colour stay that colour rather than adding
-// up to something brighter. On its own layer so the background colour never mixes in.
-function drawAsteroids(context: CanvasRenderingContext2D, game: IGame, paint: (hex: string) => string, colors: IColorSettings): void {
+// Where shapes on the layer overlap, each colour channel keeps the brighter of the two ("lighten"), so red and green
+// make yellow and both eyes still see their own shape. Two of the same colour stay that colour rather than adding up
+// to something brighter. A separate layer keeps the background colour from mixing in.
+function openLayer(context: CanvasRenderingContext2D): CanvasRenderingContext2D {
 	const { height, width } = context.canvas;
-	if (asteroidLayer.width !== width || asteroidLayer.height !== height) {
-		asteroidLayer.width = width;
-		asteroidLayer.height = height;
+	if (layerCanvas.width !== width || layerCanvas.height !== height) {
+		layerCanvas.width = width;
+		layerCanvas.height = height;
 	}
-	const layer = asteroidLayer.getContext("2d", { colorSpace: "display-p3" }) as CanvasRenderingContext2D;
+	const layer = layerCanvas.getContext("2d", { colorSpace: "display-p3" }) as CanvasRenderingContext2D;
 	layer.setTransform(1, 0, 0, 1, 0, 0);
 	layer.clearRect(0, 0, width, height);
 	layer.setTransform(context.getTransform());
 	layer.globalCompositeOperation = "lighten";
 	layer.lineJoin = "round";
-	layer.lineWidth = 3;
+	return layer;
+}
 
-	for (const asteroid of game.asteroids) {
-		layer.fillStyle = layer.strokeStyle = paint(colors[asteroid.color]);
-		for (const [x, y] of copies(game, asteroid.x, asteroid.y, asteroid.radius * 1.1)) {
-			// A hit shows as a moment of outline only, staying in the asteroid's own colour so the other eye can't see it.
-			if (asteroid.hitFlash > 0) {
-				layer.stroke(asteroidPath(asteroid, x, y));
-			} else {
-				layer.fill(asteroidPath(asteroid, x, y));
-			}
-		}
-	}
-
+function closeLayer(context: CanvasRenderingContext2D): void {
 	context.save();
 	context.setTransform(1, 0, 0, 1, 0, 0);
-	context.drawImage(asteroidLayer, 0, 0);
+	context.drawImage(layerCanvas, 0, 0);
 	context.restore();
 }
 
-export function drawGame(context: CanvasRenderingContext2D, game: IGame, colors: IColorSettings): void {
+// Each draw takes dx, a sideways nudge for depth mode, and uses the context's current colour.
+
+function drawAsteroid(context: CanvasRenderingContext2D, game: IGame, asteroid: IAsteroid, dx: number): void {
+	context.lineWidth = 3;
+	for (const [x, y] of copies(game, asteroid.x + dx, asteroid.y, asteroid.radius * 1.1 + Math.abs(dx))) {
+		// A hit shows as a moment of outline only, staying in the asteroid's own colours so nothing new reaches either eye.
+		if (asteroid.hitFlash > 0) {
+			context.stroke(asteroidPath(asteroid, x, y));
+		} else {
+			context.fill(asteroidPath(asteroid, x, y));
+		}
+	}
+}
+
+function drawShots(context: CanvasRenderingContext2D, game: IGame, dx: number): void {
+	for (const shot of game.shots) {
+		context.beginPath();
+		context.arc(shot.x + dx, shot.y, SHOT_RADIUS, 0, Math.PI * 2);
+		context.fill();
+	}
+}
+
+function drawShipCopies(context: CanvasRenderingContext2D, game: IGame, dx: number): void {
+	const { invulnerable, x, y } = game.ship;
+	const hidden = invulnerable > 0 && Math.floor(invulnerable / BLINK_SECONDS) % 2 === 0;
+	if (!hidden) {
+		context.lineWidth = 2;
+		for (const [cx, cy] of copies(game, x + dx, y, SHIP_RADIUS * 1.6 + Math.abs(dx))) {
+			drawShip(context, game, cx, cy);
+		}
+	}
+}
+
+// depthSeparation, in pixels, turns on depth mode; null draws flat.
+//
+// Flat: each asteroid is in colour A or B, so only one eye sees it, and the ship and shots are in colour C for both.
+//
+// Depth mode: asteroids are still in colour A or B, except a third that are in depth. Those, and the ship and its
+// shots, are drawn once in colour A and once in colour B, the two copies set apart sideways, so the eyes have to fuse
+// them and see them in depth. Colour A is taken as the left eye's, as with a red lens on the left. Things toward you
+// (base in) have colour A's copy on the right; things away from you (base out) have it on the left. The ship and its
+// shots always come toward you, set apart by the full separation; each asteroid in depth has its own amount, anywhere
+// from the full separation away to the full separation toward.
+export function drawGame(context: CanvasRenderingContext2D, game: IGame, colors: IColorSettings, depthSeparation: number | null = null): void {
 	const paint = (hex: string) => paintColor(hex, colors.nativePrimaries);
 	context.fillStyle = paint(colors.colorD);
 	context.fillRect(0, 0, game.width, game.height);
 	context.lineJoin = "round";
+	const layer = openLayer(context);
 
-	drawAsteroids(context, game, paint, colors);
-
-	context.fillStyle = context.strokeStyle = paint(colors.colorC);
-	context.lineWidth = 2;
-	for (const shot of game.shots) {
-		context.beginPath();
-		context.arc(shot.x, shot.y, SHOT_RADIUS, 0, Math.PI * 2);
-		context.fill();
-	}
-
-	const { invulnerable, x, y } = game.ship;
-	const hidden = invulnerable > 0 && Math.floor(invulnerable / BLINK_SECONDS) % 2 === 0;
-	if (!hidden) {
-		for (const [cx, cy] of copies(game, x, y, SHIP_RADIUS * 1.6)) {
-			drawShip(context, game, cx, cy);
+	const half = (depthSeparation ?? 0) / 2;
+	for (const eye of ["colorA", "colorB"] as const) {
+		layer.fillStyle = layer.strokeStyle = paint(colors[eye]);
+		// The nudge for something toward you, as this eye sees it.
+		const toward = eye === "colorA" ? half : -half;
+		for (const asteroid of game.asteroids) {
+			if (asteroid.look === eye) {
+				drawAsteroid(layer, game, asteroid, 0);
+			} else if (asteroid.look === "depth") {
+				drawAsteroid(layer, game, asteroid, asteroid.depth * toward);
+			}
 		}
+		if (depthSeparation !== null) {
+			drawShots(layer, game, toward);
+			drawShipCopies(layer, game, toward);
+		}
+	}
+	closeLayer(context);
+
+	if (depthSeparation === null) {
+		context.fillStyle = context.strokeStyle = paint(colors.colorC);
+		drawShots(context, game, 0);
+		drawShipCopies(context, game, 0);
 	}
 }

@@ -4,15 +4,20 @@
 import { IRange } from "../vision-common/numbers";
 
 export type AsteroidColor = "colorA" | "colorB";
+// How an asteroid is drawn: flat in one colour, for one eye, or in depth mode as a pair for both eyes.
+export type AsteroidLook = AsteroidColor | "depth";
 export type AsteroidSize = "large" | "medium" | "small";
 export type GameState = "playing" | "paused" | "over";
 
 export interface IAsteroid {
 	angle: number;
-	color: AsteroidColor;
+	// For a "depth" asteroid, how far toward you (up to 1) or away from you (down to −1), as a share of the maximum
+	// separation. Random for each asteroid, broken pieces included.
+	depth: number;
 	health: number;
 	// Seconds left of the flash showing a hit.
 	hitFlash: number;
+	look: AsteroidLook;
 	radius: number;
 	// The outline: each corner's distance from the centre as a fraction of the radius.
 	shape: number[];
@@ -57,7 +62,7 @@ export interface IGameOptions {
 	// 0 means unlimited.
 	lives: number;
 	maxAsteroids: number;
-	pickColor: () => AsteroidColor;
+	pickLook: () => AsteroidLook;
 	spawnSeconds: number;
 	// Multiplies every asteroid's speed.
 	speed: number;
@@ -132,15 +137,16 @@ function distance(game: IGame, a: { x: number; y: number }, b: { x: number; y: n
 	return Math.hypot(wrappedDelta(a.x, b.x, game.width), wrappedDelta(a.y, b.y, game.height));
 }
 
-function makeAsteroid(game: IGame, size: AsteroidSize, x: number, y: number, heading: number, color: AsteroidColor): IAsteroid {
+function makeAsteroid(game: IGame, size: AsteroidSize, x: number, y: number, heading: number, look: AsteroidLook): IAsteroid {
 	const rules = SIZES[size];
 	const speed = between(rules.speed) * game.options.speed;
 	const corners = 9 + Math.floor(Math.random() * 4);
 	return {
 		angle: Math.random() * Math.PI * 2,
-		color,
+		depth: between({ max: 1, min: -1 }),
 		health: Math.round(between(rules.health)),
 		hitFlash: 0,
+		look,
 		radius: rules.radius,
 		shape: Array.from({ length: corners }, () => between({ max: 1.05, min: 0.75 })),
 		size,
@@ -178,7 +184,7 @@ function spawnAsteroid(game: IGame): void {
 	}
 	const target = { x: game.width * between({ max: 0.7, min: 0.3 }), y: game.height * between({ max: 0.7, min: 0.3 }) };
 	const heading = Math.atan2(target.y - y, target.x - x);
-	game.asteroids.push(makeAsteroid(game, randomSize(), x, y, heading, game.options.pickColor()));
+	game.asteroids.push(makeAsteroid(game, randomSize(), x, y, heading, game.options.pickLook()));
 }
 
 export function createGame(width: number, height: number, options: IGameOptions): IGame {
@@ -263,7 +269,7 @@ function damage(game: IGame, asteroid: IAsteroid): void {
 		const start = Math.random() * Math.PI * 2;
 		for (let i = 0; i < CHILDREN; i++) {
 			const heading = start + i * Math.PI * 2 / CHILDREN;
-			game.asteroids.push(makeAsteroid(game, rules.next, asteroid.x, asteroid.y, heading, asteroid.color));
+			game.asteroids.push(makeAsteroid(game, rules.next, asteroid.x, asteroid.y, heading, asteroid.look));
 		}
 	}
 }

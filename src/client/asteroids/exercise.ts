@@ -9,7 +9,7 @@ import { formatDuration } from "../vision-common/timer";
 import { drawGame, fitCanvas } from "./draw";
 import { createGame, IControls, IGame, resizeGame, stepGame } from "./game";
 import { Action, KEY_BINDINGS, readPad } from "./input";
-import { gameOptions, HISTORY_ACTIVITY, HISTORY_COLUMNS, IAsteroidSettings, loadSettings, SETTINGS_URL } from "./settings";
+import { depthSeparation, gameOptions, HISTORY_ACTIVITY, HISTORY_COLUMNS, IAsteroidSettings, loadSettings, SETTINGS_URL } from "./settings";
 
 // Longest step the game takes at once, so a slow frame can't move things through each other.
 const MAX_STEP_SECONDS = 0.05;
@@ -75,7 +75,7 @@ function frame(now: number): void {
 		if (game.state === "over") {
 			history.end();
 		}
-		drawGame(fitCanvas(canvas, game.width, game.height), game, settings);
+		drawGame(fitCanvas(canvas, game.width, game.height), game, settings, depthSeparation(settings));
 		showHud(game);
 	}
 	requestAnimationFrame(frame);

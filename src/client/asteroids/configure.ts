@@ -6,8 +6,8 @@ import { el } from "../vision-common/dom";
 import { SessionHistory } from "../vision-common/history";
 import { onShownAgain } from "../vision-common/navigation";
 import { drawGame, fitCanvas } from "./draw";
-import { AsteroidColor, createGame, IControls, IGame, resizeGame, stepGame } from "./game";
-import { DEFAULT_SETTINGS, EXERCISE_URL, gameOptions, HISTORY_ACTIVITY, HISTORY_COLUMNS, IAsteroidSettings, loadSettings, NUMBER_FIELDS, sanitizeSettings, saveSettings } from "./settings";
+import { AsteroidColor, AsteroidLook, createGame, IControls, IGame, resizeGame, stepGame } from "./game";
+import { DEFAULT_SETTINGS, depthSeparation, EXERCISE_URL, GAME_FIELDS, gameOptions, HISTORY_ACTIVITY, HISTORY_COLUMNS, IAsteroidSettings, loadSettings, NUMBER_FIELDS, sanitizeSettings, saveSettings } from "./settings";
 
 // Longest step the demos take at once.
 const MAX_STEP_SECONDS = 0.05;
@@ -53,10 +53,11 @@ function writeForm(values: IAsteroidSettings): void {
 		field(name).value = String(values[name]);
 	}
 	field("touchControls").value = values.touchControls;
+	field("depthMode").checked = values.depthMode;
 }
 
 function readForm(): IAsteroidSettings {
-	const raw: Record<string, unknown> = { ...colorPanel.read(), touchControls: field("touchControls").value };
+	const raw: Record<string, unknown> = { ...colorPanel.read(), depthMode: field("depthMode").checked, touchControls: field("touchControls").value };
 	for (const name of NUMBER_FIELDS) {
 		// A half-typed number shouldn't wipe the saved value.
 		raw[name] = field(name).value === "" ? settings[name] : field(name).value;
@@ -66,13 +67,15 @@ function readForm(): IAsteroidSettings {
 
 function applySettings(next: IAsteroidSettings): void {
 	// The demos restart so they show the new speed and numbers straight away.
-	if (NUMBER_FIELDS.some((name) => next[name] !== settings[name])) {
+	// Depth mode changes which asteroids appear, too.
+	if (GAME_FIELDS.some((name) => next[name] !== settings[name]) || next.depthMode !== settings.depthMode) {
 		previewGame = null;
 		calibrationGame = null;
 	}
 	settings = next;
 	saveSettings(settings);
 	colorPanel.show(settings);
+	field("depthSeparation").disabled = !settings.depthMode;
 }
 
 // The calibration screen runs a demo game where every asteroid is in the colour being hidden.
@@ -97,14 +100,14 @@ function demoControls(now: number): IControls {
 }
 
 function runDemo(demo: IGame | null, target: HTMLCanvasElement, width: number, height: number,
-	step: { dt: number; now: number }, pickColor?: () => AsteroidColor): IGame | null {
+	step: { dt: number; now: number }, separation: number | null, pickLook?: () => AsteroidLook): IGame | null {
 	if (width <= 0 || height <= 0) {
 		return demo;
 	}
-	const running = demo ?? createGame(width, height, gameOptions(settings, true, pickColor));
+	const running = demo ?? createGame(width, height, gameOptions(settings, true, pickLook));
 	resizeGame(running, width, height);
 	stepGame(running, step.dt, demoControls(step.now));
-	drawGame(fitCanvas(target, width, height), running, settings);
+	drawGame(fitCanvas(target, width, height), running, settings, separation);
 	return running;
 }
 
@@ -115,11 +118,13 @@ function frame(now: number): void {
 	if (!calibrationOverlay.hidden) {
 		const area = calibrationCanvas.parentElement;
 		calibrationGame = runDemo(calibrationGame, calibrationCanvas, area?.clientWidth ?? 0, area?.clientHeight ?? 0, step,
-			() => calibrationTarget);
+			// Flat, since calibration shows one colour at a time.
+			null, () => calibrationTarget);
 	} else {
 		const styles = getComputedStyle(previewWrap);
 		const width = previewWrap.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
-		previewGame = runDemo(previewGame, previewCanvas, width, Math.round(width * PREVIEW_ASPECT), step);
+		previewGame = runDemo(previewGame, previewCanvas, width, Math.round(width * PREVIEW_ASPECT), step,
+			depthSeparation(settings));
 	}
 	requestAnimationFrame(frame);
 }
