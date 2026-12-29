@@ -61,24 +61,51 @@ function drawShip(context: CanvasRenderingContext2D, game: IGame, x: number, y: 
 	}
 }
 
+// Asteroids are drawn here first, on a clear layer, then laid over the background in one go.
+const asteroidLayer = document.createElement("canvas");
+
+// Where asteroids overlap, each colour channel keeps the brighter of the two ("lighten"), so a red and a green
+// asteroid make yellow and both eyes still see their own. Two of the same colour stay that colour rather than adding
+// up to something brighter. On its own layer so the background colour never mixes in.
+function drawAsteroids(context: CanvasRenderingContext2D, game: IGame, paint: (hex: string) => string, colors: IColorSettings): void {
+	const { height, width } = context.canvas;
+	if (asteroidLayer.width !== width || asteroidLayer.height !== height) {
+		asteroidLayer.width = width;
+		asteroidLayer.height = height;
+	}
+	const layer = asteroidLayer.getContext("2d", { colorSpace: "display-p3" }) as CanvasRenderingContext2D;
+	layer.setTransform(1, 0, 0, 1, 0, 0);
+	layer.clearRect(0, 0, width, height);
+	layer.setTransform(context.getTransform());
+	layer.globalCompositeOperation = "lighten";
+	layer.lineJoin = "round";
+	layer.lineWidth = 3;
+
+	for (const asteroid of game.asteroids) {
+		layer.fillStyle = layer.strokeStyle = paint(colors[asteroid.color]);
+		for (const [x, y] of copies(game, asteroid.x, asteroid.y, asteroid.radius * 1.1)) {
+			// A hit shows as a moment of outline only, staying in the asteroid's own colour so the other eye can't see it.
+			if (asteroid.hitFlash > 0) {
+				layer.stroke(asteroidPath(asteroid, x, y));
+			} else {
+				layer.fill(asteroidPath(asteroid, x, y));
+			}
+		}
+	}
+
+	context.save();
+	context.setTransform(1, 0, 0, 1, 0, 0);
+	context.drawImage(asteroidLayer, 0, 0);
+	context.restore();
+}
+
 export function drawGame(context: CanvasRenderingContext2D, game: IGame, colors: IColorSettings): void {
 	const paint = (hex: string) => paintColor(hex, colors.nativePrimaries);
 	context.fillStyle = paint(colors.colorD);
 	context.fillRect(0, 0, game.width, game.height);
 	context.lineJoin = "round";
 
-	for (const asteroid of game.asteroids) {
-		context.fillStyle = context.strokeStyle = paint(colors[asteroid.color]);
-		context.lineWidth = 3;
-		for (const [x, y] of copies(game, asteroid.x, asteroid.y, asteroid.radius * 1.1)) {
-			// A hit shows as a moment of outline only, staying in the asteroid's own colour so the other eye can't see it.
-			if (asteroid.hitFlash > 0) {
-				context.stroke(asteroidPath(asteroid, x, y));
-			} else {
-				context.fill(asteroidPath(asteroid, x, y));
-			}
-		}
-	}
+	drawAsteroids(context, game, paint, colors);
 
 	context.fillStyle = context.strokeStyle = paint(colors.colorC);
 	context.lineWidth = 2;
