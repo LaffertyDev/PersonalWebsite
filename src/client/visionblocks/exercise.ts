@@ -63,9 +63,9 @@ function layoutBoard(): void {
 		return;
 	}
 
-	const size = fitCellSize(settings.cellSize, game.columns, game.rows, settings.gridWidth, boardWrap.clientWidth, boardWrap.clientHeight);
-	board.setLayout(game.columns, game.rows, size, settings.gridWidth);
-	nextPiece.setLayout(4, 2, Math.max(6, Math.min(size, 18)), settings.gridWidth);
+	const size = fitCellSize(settings.cellSize, game.columns, game.rows, settings.gridWidth, boardWrap.clientWidth, boardWrap.clientHeight, settings.guides);
+	board.setLayout(game.columns, game.rows, size, settings.gridWidth, settings.guides);
+	nextPiece.setLayout(4, 2, Math.max(6, Math.min(size, 18)), settings.gridWidth, false, settings.guides);
 	// Resizing a canvas clears it, so repaint now rather than leaving a blank frame.
 	hudKey = "";
 	render(game);

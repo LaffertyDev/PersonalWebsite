@@ -16,6 +16,8 @@ export interface IVisionSettings extends IColorSettings {
 	cellSize: number;
 	columns: number;
 	gridWidth: number;
+	// Markers round the board's edges that line up with the falling piece, seen by both eyes.
+	guides: boolean;
 	// Each piece is randomly A or B and keeps that colour when it lands, instead of landed blocks all being B.
 	rememberColors: boolean;
 	rows: number;
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: Readonly<IVisionSettings> = {
 	colorD: "#000000",
 	columns: 10,
 	gridWidth: 2,
+	guides: false,
 	nativePrimaries: true,
 	rememberColors: false,
 	rows: 20,
@@ -63,6 +66,7 @@ export function sanitizeSettings(raw: Partial<Record<keyof IVisionSettings, unkn
 		cellSize: clampInt(raw.cellSize, LIMITS.cellSize, DEFAULT_SETTINGS.cellSize),
 		columns: clampInt(raw.columns, LIMITS.columns, DEFAULT_SETTINGS.columns),
 		gridWidth: clampInt(raw.gridWidth, LIMITS.gridWidth, DEFAULT_SETTINGS.gridWidth),
+		guides: raw.guides === true,
 		rememberColors: raw.rememberColors === true,
 		rows: clampInt(raw.rows, LIMITS.rows, DEFAULT_SETTINGS.rows),
 		swapColors: raw.swapColors === undefined ? DEFAULT_SETTINGS.swapColors : raw.swapColors === true,

@@ -67,11 +67,13 @@ function writeForm(values: IVisionSettings): void {
 	field("touchControls").value = values.touchControls;
 	(field("swapColors") as HTMLInputElement).checked = values.swapColors;
 	(field("rememberColors") as HTMLInputElement).checked = values.rememberColors;
+	(field("guides") as HTMLInputElement).checked = values.guides;
 }
 
 function readForm(): IVisionSettings {
 	const raw: Record<string, unknown> = {
 		...colorPanel.read(),
+		guides: (field("guides") as HTMLInputElement).checked,
 		rememberColors: (field("rememberColors") as HTMLInputElement).checked,
 		swapColors: (field("swapColors") as HTMLInputElement).checked,
 	};
@@ -143,12 +145,12 @@ function renderPreview(): void {
 	const styles = getComputedStyle(previewWrap);
 	const availableWidth = previewWrap.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
 	const availableHeight = Math.max(240, window.innerHeight * 0.75);
-	const size = fitCellSize(settings.cellSize, settings.columns, settings.rows, settings.gridWidth, availableWidth, availableHeight);
+	const size = fitCellSize(settings.cellSize, settings.columns, settings.rows, settings.gridWidth, availableWidth, availableHeight, settings.guides);
 
-	preview.setLayout(settings.columns, settings.rows, size, settings.gridWidth);
+	preview.setLayout(settings.columns, settings.rows, size, settings.gridWidth, settings.guides);
 	preview.draw(paint, sampleBoard(settings.columns, settings.rows, settings.rememberColors));
 
-	const actual = boardPixelSize(settings.columns, settings.rows, settings.cellSize, settings.gridWidth);
+	const actual = boardPixelSize(settings.columns, settings.rows, settings.cellSize, settings.gridWidth, settings.guides);
 	previewNote.textContent = size < settings.cellSize
 		? `Full size is ${actual.width}×${actual.height}px; shrunk here to ${size}px squares to fit.`
 		: `${actual.width}×${actual.height}px board.`;
